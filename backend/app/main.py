@@ -1,7 +1,7 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.adaptadores.api.cabeceras_seguridad import aplicar_cabeceras_seguridad
-from app.adaptadores.api.cors import aplicar_cors
 from app.adaptadores.api.rutas import router
 from app.adaptadores.api.rutas_actividad import router as router_actividad
 from app.adaptadores.api.rutas_auth import router as router_auth
@@ -15,10 +15,15 @@ from app.adaptadores.api.rutas_movimientos import router as router_movimientos
 from app.adaptadores.api.rutas_recuperacion import router as router_recuperacion
 from app.adaptadores.api.rutas_salud import router as router_salud
 from app.adaptadores.api.rutas_usuarios import router as router_usuarios
-from app.configuracion import origenes_cors
 
 app = FastAPI(title="HelpFinance API", version="0.1.0")
-aplicar_cors(app, origenes_cors())
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 aplicar_cabeceras_seguridad(app)
 app.include_router(router)
 app.include_router(router_usuarios)
