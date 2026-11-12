@@ -129,3 +129,27 @@ def test_el_resumen_mensual_no_mezcla_personas():
     ingreso(repo, 100_000, date(2026, 10, 5), usuario=ANA)
     ingreso(repo, 999_000, date(2026, 10, 5), usuario=LUIS)
     assert obtener_resumen(ANA, repo, OCTUBRE).ingresos_total == 100_000
+
+
+def test_resumen_por_rango_de_periodos_y_reparto_porcentual():
+    repo = RepositorioEnMemoria()
+    ingreso(repo, 100_000, date(2026, 9, 5), usuario=ANA)
+    ingreso(repo, 200_000, date(2026, 10, 5), usuario=ANA)
+    gasto(repo, 40_000, Categoria.NECESIDADES, date(2026, 9, 10), usuario=ANA)
+    gasto(repo, 10_000, Categoria.INVERSION, date(2026, 10, 12), usuario=ANA)
+    resumen = obtener_resumen(
+        ANA, repo, periodos=[SEPTIEMBRE, OCTUBRE], reparto_porcentual=True
+    )
+    assert resumen.ingresos_total == 300_000
+    assert resumen.gastos_total == 50_000
+    por_cat = lineas(resumen)
+    assert por_cat[Categoria.NECESIDADES].asignado == 150_000
+    assert por_cat[Categoria.NECESIDADES].gastado == 40_000
+    assert por_cat[Categoria.NECESIDADES].disponible == 110_000
+    assert por_cat[Categoria.INVERSION].asignado == 75_000
+    assert por_cat[Categoria.INVERSION].gastado == 10_000
+    assert por_cat[Categoria.INVERSION].disponible == 65_000
+    assert por_cat[Categoria.ESTABILIDAD].asignado == 45_000
+    assert por_cat[Categoria.ESTABILIDAD].disponible == 45_000
+    assert por_cat[Categoria.ENTRETENIMIENTO].asignado == 30_000
+    assert por_cat[Categoria.ENTRETENIMIENTO].disponible == 30_000

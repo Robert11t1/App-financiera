@@ -55,6 +55,19 @@ def listar_metas(usuario_id: UUID, repositorio: RepositorioMetas) -> list[Progre
     ]
 
 
+def obtener_meta_activa(
+    usuario_id: UUID, repositorio: RepositorioMetas
+) -> ProgresoMeta | None:
+    """Devuelve la meta financiera activa del usuario (la más reciente en curso o la última creada)."""
+    metas = listar_metas(usuario_id, repositorio)
+    if not metas:
+        return None
+    for m in metas:
+        if not m.cumplida:
+            return m
+    return metas[0]
+
+
 def obtener_meta(usuario_id: UUID, meta_id: UUID, repositorio: RepositorioMetas) -> DetalleMeta:
     meta = repositorio.buscar_meta(usuario_id, meta_id)
     if meta is None:

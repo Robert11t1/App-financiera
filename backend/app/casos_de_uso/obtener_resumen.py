@@ -39,7 +39,12 @@ class Resumen:
 
 
 def obtener_resumen(
-    usuario_id: UUID, repositorio: RepositorioMovimientos, periodo: Periodo | None = None
+    usuario_id: UUID,
+    repositorio: RepositorioMovimientos,
+    periodo: Periodo | None = None,
+    anio: int | None = None,
+    periodos: list[Periodo] | None = None,
+    reparto_porcentual: bool = False,
 ) -> Resumen:
     asignado = {categoria: 0 for categoria in Categoria}
     gastado = {categoria: 0 for categoria in Categoria}
@@ -48,31 +53,57 @@ def obtener_resumen(
     ingresos_total = 0
     gastos_total = 0
 
+    conjunto_periodos = set(periodos) if periodos is not None else None
+    filtro_acotado = periodo is not None or anio is not None or conjunto_periodos is not None
+    listador_periodos = getattr(repositorio, "listar_por_periodos", None)
+    listador_periodo = getattr(repositorio, "listar_por_periodo", None)
+    if callable(listador_periodos) and periodos is not None:
+        movimientos = listador_periodos(usuario_id, periodos)
+    elif callable(listador_periodo) and periodo is not None:
+        movimientos = listador_periodo(usuario_id, periodo.anio, periodo.mes)
+    elif callable(listador_periodo) and anio is not None:
+        movimientos = listador_periodo(usuario_id, anio, None)
+    else:
+        movimientos = [
+            m
+            for m in repositorio.listar_por_usuario(usuario_id)
+            if (periodo is None or periodo.contiene(m.fecha))
+            and (anio is None or m.fecha.year == anio)
+            and (
+                conjunto_periodos is None
+                or Periodo(m.fecha.year, m.fecha.month) in conjunto_periodos
+            )
+        ]
+
     ingresos_del_periodo: set[UUID] = set()
-    for movimiento in repositorio.listar_por_usuario(usuario_id):
-        if periodo is not None and not periodo.contiene(movimiento.fecha):
-            continue
+    for movimiento in movimientos:
         if movimiento.tipo is TipoMovimiento.INGRESO:
             ingresos_del_periodo.add(movimiento.id)
             ingresos_total += movimiento.monto
-            # Cada ingreso se reparte por separado, para que los pesos sobrantes
-            # de cada reparto se traten igual que al registrarlo.
-            for categoria, parte in repartir(movimiento.monto).items():
-                if categoria not in CATEGORIAS_CON_CONFIRMACION:
-                    asignado[categoria] += parte
+            if not reparto_porcentual:
+                # Cada ingreso se reparte por separado, para que los pesos sobrantes
+                # de cada reparto se traten igual que al registrarlo.
+                for categoria, parte in repartir(movimiento.monto).items():
+                    if categoria not in CATEGORIAS_CON_CONFIRMACION:
+                        asignado[categoria] += parte
         elif movimiento.categoria is not None:
             gastos_total += movimiento.monto
             gastado[movimiento.categoria] += movimiento.monto
 
     for confirmacion in repositorio.listar_confirmaciones_por_usuario(usuario_id):
-        if periodo is not None and confirmacion.ingreso_id not in ingresos_del_periodo:
+        if filtro_acotado and confirmacion.ingreso_id not in ingresos_del_periodo:
             continue
         if confirmacion.estado is EstadoConfirmacion.CONFIRMADA:
-            asignado[confirmacion.categoria] += confirmacion.monto
+            if not reparto_porcentual:
+                asignado[confirmacion.categoria] += confirmacion.monto
         elif confirmacion.estado is EstadoConfirmacion.PENDIENTE:
             por_confirmar[confirmacion.categoria] += confirmacion.monto
         else:
             rechazado[confirmacion.categoria] += confirmacion.monto
+
+    if reparto_porcentual and ingresos_total > 0:
+        for categoria, parte in repartir(ingresos_total).items():
+            asignado[categoria] = parte
 
     lineas = tuple(
         LineaResumen(c, asignado[c], gastado[c], por_confirmar[c], rechazado[c]) for c in Categoria

@@ -6,9 +6,10 @@ import '../nucleo/errores.dart';
 
 /// Estado de las metas de ahorro: lista, creación, aportes y borrado.
 class MetasControlador extends ChangeNotifier {
-  MetasControlador(this._repo);
+  MetasControlador(this._repo, {this.alActualizar});
 
   final RepositorioMetas _repo;
+  final Future<void> Function()? alActualizar;
 
   bool cargando = false;
   bool ocupado = false;
@@ -17,6 +18,15 @@ class MetasControlador extends ChangeNotifier {
 
   /// Meta abierta en el detalle (con su historial de aportes).
   MetaAhorro? abierta;
+
+  /// Meta activa para vincular con el Dashboard (la más reciente no cumplida, o la última creada).
+  MetaAhorro? get metaActiva {
+    if (metas.isEmpty) return null;
+    for (final m in metas) {
+      if (!m.cumplida) return m;
+    }
+    return metas.first;
+  }
 
   int get totalAhorrado => metas.fold(0, (s, m) => s + m.ahorrado);
   int get cumplidas => metas.where((m) => m.cumplida).length;
@@ -52,6 +62,7 @@ class MetasControlador extends ChangeNotifier {
     return _accion(() async {
       await _repo.crear(nombre.trim(), monto!, fechaLimite);
       metas = await _repo.listar();
+      await alActualizar?.call();
     });
   }
 
@@ -73,6 +84,7 @@ class MetasControlador extends ChangeNotifier {
     return _accion(() async {
       abierta = await _repo.aportar(metaId, monto, fecha);
       metas = await _repo.listar();
+      await alActualizar?.call();
     });
   }
 
@@ -80,6 +92,7 @@ class MetasControlador extends ChangeNotifier {
         await _repo.eliminar(metaId);
         abierta = null;
         metas = await _repo.listar();
+        await alActualizar?.call();
       });
 
   Future<bool> _accion(Future<void> Function() accion) async {

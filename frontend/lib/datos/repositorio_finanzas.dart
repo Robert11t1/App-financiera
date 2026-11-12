@@ -1,14 +1,30 @@
 import '../dominio/modelos.dart';
 import 'cliente_api.dart';
 
+String _isoFecha(DateTime d) {
+  final limpia = DateTime(d.year, d.month, d.day);
+  return '${limpia.year.toString().padLeft(4, '0')}-'
+      '${limpia.month.toString().padLeft(2, '0')}-'
+      '${limpia.day.toString().padLeft(2, '0')}';
+}
+
 /// Operaciones de dinero que usa la app. Los controladores dependen de esta
 /// interfaz, no de HTTP.
 abstract class RepositorioFinanzas {
-  Future<IngresoRegistrado> registrarIngreso(int monto, String descripcion);
-  Future<void> registrarGasto(int monto, Categoria categoria, String descripcion);
+  Future<IngresoRegistrado> registrarIngreso(
+    int monto,
+    String descripcion, {
+    DateTime? fecha,
+  });
+  Future<void> registrarGasto(
+    int monto,
+    Categoria categoria,
+    String descripcion, {
+    DateTime? fecha,
+  });
   Future<List<Confirmacion>> confirmacionesPendientes();
   Future<void> decidir(String confirmacionId, {required bool confirmar});
-  Future<Resumen> resumen({String? mes});
+  Future<Resumen> resumen({String? mes, String? periodo, int? meses});
   Future<List<Movimiento>> movimientos();
   Future<void> eliminarMovimiento(String id);
 }
@@ -20,19 +36,31 @@ class RepositorioFinanzasApi implements RepositorioFinanzas {
 
   @override
   Future<IngresoRegistrado> registrarIngreso(
-      int monto, String descripcion) async {
-    final d = await _api.post('/ingresos',
-        cuerpo: {'monto': monto, 'descripcion': descripcion}) as Map<String, dynamic>;
+    int monto,
+    String descripcion, {
+    DateTime? fecha,
+  }) async {
+    final cuerpo = <String, dynamic>{
+      'monto': monto,
+      'descripcion': descripcion,
+      if (fecha != null) 'fecha': _isoFecha(fecha),
+    };
+    final d = await _api.post('/ingresos', cuerpo: cuerpo) as Map<String, dynamic>;
     return IngresoRegistrado.fromJson(d);
   }
 
   @override
   Future<void> registrarGasto(
-      int monto, Categoria categoria, String descripcion) async {
+    int monto,
+    Categoria categoria,
+    String descripcion, {
+    DateTime? fecha,
+  }) async {
     await _api.post('/gastos', cuerpo: {
       'monto': monto,
       'categoria': categoria.clave,
       'descripcion': descripcion,
+      if (fecha != null) 'fecha': _isoFecha(fecha),
     });
   }
 
@@ -51,8 +79,13 @@ class RepositorioFinanzasApi implements RepositorioFinanzas {
   }
 
   @override
-  Future<Resumen> resumen({String? mes}) async {
-    final ruta = mes == null ? '/resumen' : '/resumen?mes=$mes';
+  Future<Resumen> resumen({String? mes, String? periodo, int? meses}) async {
+    final params = <String>[
+      if (mes != null) 'mes=$mes',
+      if (periodo != null && mes == null) 'periodo=$periodo',
+      if (meses != null && mes == null) 'meses=$meses',
+    ];
+    final ruta = params.isEmpty ? '/resumen' : '/resumen?${params.join('&')}';
     final d = await _api.get(ruta) as Map<String, dynamic>;
     return Resumen.fromJson(d);
   }

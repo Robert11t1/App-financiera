@@ -35,22 +35,39 @@ void main() {
     expect(m.categoria, isNull);
   });
 
-  test('Resumen lee las categorías', () {
+  test('Resumen lee las categorías y recalcula 50/25/15/10 sincronizado', () {
     final r = Resumen.fromJson({
-      'ingresos_total': 100,
-      'gastos_total': 10,
+      'ingresos_total': 1000,
+      'gastos_total': 150,
       'categorias': [
         {
           'categoria': 'necesidades',
-          'asignado': 50,
-          'gastado': 10,
-          'disponible': 40,
+          'asignado': 500,
+          'gastado': 100,
+          'disponible': 400,
+          'por_confirmar': 0,
+          'rechazado': 0,
+        },
+        {
+          'categoria': 'inversion',
+          'asignado': 250,
+          'gastado': 50,
+          'disponible': 200,
           'por_confirmar': 0,
           'rechazado': 0,
         }
       ],
     });
-    expect(r.categorias.single.disponible, 40);
+    expect(r.categorias.first.disponible, 400);
+    final sinc = {for (final c in r.categoriasSincronizadas) c.categoria: c};
+    expect(sinc[Categoria.necesidades]!.asignado, 500);
+    expect(sinc[Categoria.necesidades]!.disponible, 400);
+    expect(sinc[Categoria.inversion]!.asignado, 250);
+    expect(sinc[Categoria.inversion]!.disponible, 200);
+    expect(sinc[Categoria.estabilidad]!.asignado, 150);
+    expect(sinc[Categoria.estabilidad]!.disponible, 150);
+    expect(sinc[Categoria.entretenimiento]!.asignado, 100);
+    expect(sinc[Categoria.entretenimiento]!.disponible, 100);
   });
 
   test('EstadoConsentimientos detecta pendientes', () {

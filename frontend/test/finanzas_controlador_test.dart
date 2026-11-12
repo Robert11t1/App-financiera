@@ -11,7 +11,11 @@ class _RepoFalso implements RepositorioFinanzas {
   ErrorApi? fallo;
 
   @override
-  Future<IngresoRegistrado> registrarIngreso(int monto, String descripcion) async {
+  Future<IngresoRegistrado> registrarIngreso(
+    int monto,
+    String descripcion, {
+    DateTime? fecha,
+  }) async {
     if (fallo != null) throw fallo!;
     return IngresoRegistrado(
       id: 'i1',
@@ -27,7 +31,12 @@ class _RepoFalso implements RepositorioFinanzas {
   }
 
   @override
-  Future<void> registrarGasto(int m, Categoria c, String d) async {}
+  Future<void> registrarGasto(
+    int m,
+    Categoria c,
+    String d, {
+    DateTime? fecha,
+  }) async {}
 
   @override
   Future<List<Confirmacion>> confirmacionesPendientes() async {
@@ -48,7 +57,7 @@ class _RepoFalso implements RepositorioFinanzas {
   }
 
   @override
-  Future<Resumen> resumen({String? mes}) async =>
+  Future<Resumen> resumen({String? mes, String? periodo, int? meses}) async =>
       const Resumen(ingresosTotal: 0, gastosTotal: 0, categorias: []);
 
   @override

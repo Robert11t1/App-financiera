@@ -160,19 +160,75 @@ class Resumen {
     required this.ingresosTotal,
     required this.gastosTotal,
     required this.categorias,
+    this.mes,
+    this.periodo,
+    this.meses,
+    this.serie = const [],
+    this.metaActiva,
+    this.montoMeta,
+    this.fechaLimiteMeta,
   });
 
-  factory Resumen.fromJson(Map<String, dynamic> j) => Resumen(
-        ingresosTotal: _entero(j['ingresos_total']),
-        gastosTotal: _entero(j['gastos_total']),
-        categorias: (j['categorias'] as List<dynamic>)
-            .map((e) => ResumenCategoria.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+  factory Resumen.fromJson(Map<String, dynamic> j) {
+    final metaJson = j['meta_activa'] as Map<String, dynamic>?;
+    final meta = metaJson == null ? null : MetaAhorro.fromJson(metaJson);
+    return Resumen(
+      mes: j['mes'] as String?,
+      periodo: j['periodo'] as String?,
+      meses: j['meses'] == null ? null : _entero(j['meses']),
+      ingresosTotal: _entero(j['ingresos_total']),
+      gastosTotal: _entero(j['gastos_total']),
+      categorias: (j['categorias'] as List<dynamic>)
+          .map((e) => ResumenCategoria.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      serie: ((j['serie'] as List<dynamic>?) ?? const [])
+          .map((e) => MesTendencia.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      metaActiva: meta,
+      montoMeta: j['monto_meta'] != null
+          ? _entero(j['monto_meta'])
+          : meta?.montoObjetivo,
+      fechaLimiteMeta:
+          (j['fecha_limite_meta'] as String?) ?? meta?.fechaLimite,
+    );
+  }
 
+  final String? mes;
+  final String? periodo;
+  final int? meses;
   final int ingresosTotal;
   final int gastosTotal;
   final List<ResumenCategoria> categorias;
+  final List<MesTendencia> serie;
+  final MetaAhorro? metaActiva;
+  final int? montoMeta;
+  final String? fechaLimiteMeta;
+
+  /// Garantiza el desglose 50/25/15/10 sobre el total de ingresos del periodo filtrado.
+  List<ResumenCategoria> get categoriasSincronizadas {
+    final porCat = {for (final c in categorias) c.categoria: c};
+    final inv = ingresosTotal > 0 ? (ingresosTotal * 25) ~/ 100 : 0;
+    final est = ingresosTotal > 0 ? (ingresosTotal * 15) ~/ 100 : 0;
+    final ent = ingresosTotal > 0 ? (ingresosTotal * 10) ~/ 100 : 0;
+    final nec = ingresosTotal > 0 ? ingresosTotal - inv - est - ent : 0;
+    final asignados = {
+      Categoria.necesidades: nec,
+      Categoria.inversion: inv,
+      Categoria.estabilidad: est,
+      Categoria.entretenimiento: ent,
+    };
+    return [
+      for (final c in Categoria.values)
+        ResumenCategoria(
+          categoria: c,
+          asignado: asignados[c]!,
+          gastado: porCat[c]?.gastado ?? 0,
+          disponible: asignados[c]! - (porCat[c]?.gastado ?? 0),
+          porConfirmar: porCat[c]?.porConfirmar ?? 0,
+          rechazado: porCat[c]?.rechazado ?? 0,
+        ),
+    ];
+  }
 }
 
 class EstadoConsentimientos {
@@ -327,10 +383,12 @@ class MesTendencia {
     required this.gastos,
     required this.balance,
     required this.gastosPorCategoria,
+    this.metaObjetivo,
   });
 
   factory MesTendencia.fromJson(Map<String, dynamic> j) {
     final crudo = (j['gastos_por_categoria'] as Map<String, dynamic>?) ?? const {};
+    final metaRaw = j['meta_objetivo'];
     return MesTendencia(
       mes: j['mes'] as String,
       ingresos: _entero(j['ingresos']),
@@ -339,6 +397,7 @@ class MesTendencia {
       gastosPorCategoria: {
         for (final c in Categoria.values) c: _entero(crudo[c.clave] ?? 0),
       },
+      metaObjetivo: metaRaw == null ? null : _entero(metaRaw),
     );
   }
 
@@ -349,6 +408,20 @@ class MesTendencia {
   final int balance;
   final Map<Categoria, int> gastosPorCategoria;
 
+  /// Monto de la meta asignada específicamente a este mes (null o 0 si no tuvo meta).
+  final int? metaObjetivo;
+
+  bool get tieneMeta => metaObjetivo != null && metaObjetivo! > 0;
+
+  MesTendencia conMetaObjetivo(int? nuevoMontoMeta) => MesTendencia(
+        mes: mes,
+        ingresos: ingresos,
+        gastos: gastos,
+        balance: balance,
+        gastosPorCategoria: gastosPorCategoria,
+        metaObjetivo: nuevoMontoMeta,
+      );
+
   static const _nombres = [
     'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
   ];
@@ -358,6 +431,66 @@ class MesTendencia {
     final p = mes.split('-');
     final n = p.length == 2 ? int.tryParse(p[1]) : null;
     return (n != null && n >= 1 && n <= 12) ? _nombres[n - 1] : mes;
+  }
+
+  /// "2026-10" -> "oct 2026".
+  String get etiquetaCompleta {
+    final p = mes.split('-');
+    final n = p.length == 2 ? int.tryParse(p[1]) : null;
+    return (n != null && n >= 1 && n <= 12) ? '${_nombres[n - 1]} ${p[0]}' : mes;
+  }
+
+  /// "2026-10" -> "Oct 2026".
+  String get etiquetaCapitalizada {
+    final completa = etiquetaCompleta;
+    if (completa.isEmpty) return completa;
+    return completa[0].toUpperCase() + completa.substring(1);
+  }
+
+  /// Días que faltan (o faltaban al cierre del mes) para alcanzar `fechaObjetivo`.
+  int diasParaMeta(DateTime fechaObjetivo, {DateTime? hoy}) {
+    final ahora = hoy ?? DateTime.now();
+    final hoyLimpio = DateTime(ahora.year, ahora.month, ahora.day);
+    final objetivoLimpio =
+        DateTime(fechaObjetivo.year, fechaObjetivo.month, fechaObjetivo.day);
+    final p = mes.split('-');
+    if (p.length == 2) {
+      final anio = int.tryParse(p[0]);
+      final m = int.tryParse(p[1]);
+      if (anio != null && m != null && m >= 1 && m <= 12) {
+        final DateTime referencia;
+        if (anio == hoyLimpio.year && m == hoyLimpio.month) {
+          referencia = hoyLimpio;
+        } else {
+          referencia = DateTime(anio, m + 1, 0);
+        }
+        return objetivoLimpio.difference(referencia).inDays;
+      }
+    }
+    return objetivoLimpio.difference(hoyLimpio).inDays;
+  }
+
+  /// Texto descriptivo de cuántos días faltan o faltaban respecto a este mes.
+  String textoDiasParaMeta(DateTime fechaObjetivo, {DateTime? hoy}) {
+    final ahora = hoy ?? DateTime.now();
+    final hoyLimpio = DateTime(ahora.year, ahora.month, ahora.day);
+    final p = mes.split('-');
+    final anio = p.length == 2 ? int.tryParse(p[0]) : null;
+    final m = p.length == 2 ? int.tryParse(p[1]) : null;
+    final esMesActual =
+        anio == hoyLimpio.year && m == hoyLimpio.month;
+    final dias = diasParaMeta(fechaObjetivo, hoy: hoyLimpio);
+    if (esMesActual) {
+      if (dias > 1) return 'Faltan $dias días';
+      if (dias == 1) return 'Falta 1 día';
+      if (dias == 0) return 'Hoy es la fecha límite (0 días)';
+      return 'Venció hace ${-dias} días';
+    } else {
+      if (dias > 1) return 'Faltaban $dias días';
+      if (dias == 1) return 'Faltaba 1 día';
+      if (dias == 0) return '0 días al cierre';
+      return 'Plazo vencido (${-dias}d)';
+    }
   }
 }
 

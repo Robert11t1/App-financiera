@@ -6,6 +6,18 @@ import '../estado/finanzas_controlador.dart';
 import '../nucleo/formato.dart';
 import 'widgets/aviso_error.dart';
 
+String _isoFecha(DateTime d) {
+  final limpia = DateTime(d.year, d.month, d.day);
+  return '${limpia.year.toString().padLeft(4, '0')}-'
+      '${limpia.month.toString().padLeft(2, '0')}-'
+      '${limpia.day.toString().padLeft(2, '0')}';
+}
+
+DateTime _hoySinHora() {
+  final ahora = DateTime.now();
+  return DateTime(ahora.year, ahora.month, ahora.day);
+}
+
 /// Hoja para registrar un gasto en una categoría.
 class HojaGasto extends StatefulWidget {
   const HojaGasto({super.key});
@@ -18,6 +30,7 @@ class _HojaGastoState extends State<HojaGasto> {
   final _monto = TextEditingController();
   final _descripcion = TextEditingController();
   Categoria _categoria = Categoria.necesidades;
+  DateTime _fecha = _hoySinHora();
   String? _error;
   bool _ocupado = false;
 
@@ -26,6 +39,19 @@ class _HojaGastoState extends State<HojaGasto> {
     _monto.dispose();
     _descripcion.dispose();
     super.dispose();
+  }
+
+  Future<void> _elegirFecha() async {
+    final hoy = _hoySinHora();
+    final elegida = await showDatePicker(
+      context: context,
+      initialDate: _fecha.isAfter(hoy) ? hoy : _fecha,
+      firstDate: DateTime(2000, 1, 1),
+      lastDate: hoy,
+    );
+    if (elegida != null) {
+      setState(() => _fecha = DateTime(elegida.year, elegida.month, elegida.day));
+    }
   }
 
   Future<void> _registrar() async {
@@ -41,8 +67,13 @@ class _HojaGastoState extends State<HojaGasto> {
       _error = null;
     });
     final texto = _descripcion.text.trim();
+    final fechaPura = DateTime(_fecha.year, _fecha.month, _fecha.day);
     final ok = await finanzas.registrarGasto(
-        monto, _categoria, texto.isEmpty ? 'Gasto' : texto);
+      monto,
+      _categoria,
+      texto.isEmpty ? 'Gasto' : texto,
+      fecha: fechaPura,
+    );
     if (!mounted) return;
     if (ok) {
       navegador.pop();
@@ -91,6 +122,12 @@ class _HojaGastoState extends State<HojaGasto> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _registrar(),
             decoration: const InputDecoration(labelText: 'Descripción (opcional)'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _ocupado ? null : _elegirFecha,
+            icon: const Icon(Icons.event),
+            label: Text('Fecha: ${fechaCorta(_isoFecha(_fecha))}'),
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),

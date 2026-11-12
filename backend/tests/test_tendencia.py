@@ -80,3 +80,41 @@ def test_solo_cuenta_lo_propio():
 def test_cantidad_de_meses_invalida(meses):
     with pytest.raises(MovimientoInvalido):
         obtener_tendencia(ANA, RepositorioEnMemoria(), meses=meses, hoy=HOY)
+
+
+def test_periodo_comparativo_acepta_de_1_a_6_meses():
+    repo = RepositorioEnMemoria()
+    ingreso(repo, 100_000, date(2026, 9, 5))
+    ingreso(repo, 200_000, date(2026, 10, 5))
+    meses = obtener_tendencia(ANA, repo, meses=2, hoy=HOY, periodo="comparativo")
+    assert [str(m.periodo) for m in meses] == ["2026-09", "2026-10"]
+    with pytest.raises(MovimientoInvalido):
+        obtener_tendencia(ANA, repo, meses=7, hoy=HOY, periodo="comparativo")
+
+
+def test_asocia_meta_objetivo_individual_por_mes():
+    from app.casos_de_uso.metas import crear_meta
+    from tests.dobles_metas import RepositorioMetasEnMemoria
+
+    repo_mov = RepositorioEnMemoria()
+    repo_metas = RepositorioMetasEnMemoria()
+    crear_meta(ANA, "Meta junio", 300_000, date(2026, 6, 30), repo_metas, hoy=date(2026, 6, 1))
+    crear_meta(ANA, "Meta octubre", 500_000, date(2026, 10, 31), repo_metas, hoy=date(2026, 6, 1))
+
+    serie = obtener_tendencia(
+        ANA,
+        repo_mov,
+        meses=6,
+        hoy=date(2026, 11, 12),
+        periodo="comparativo",
+        repositorio_metas=repo_metas,
+    )
+    por_mes = {str(m.periodo): m.meta_objetivo for m in serie}
+    assert por_mes == {
+        "2026-06": 300_000,
+        "2026-07": None,
+        "2026-08": None,
+        "2026-09": None,
+        "2026-10": 500_000,
+        "2026-11": None,
+    }

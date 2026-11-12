@@ -18,9 +18,40 @@ class FinanzasControlador extends ChangeNotifier {
   Resumen? resumen;
   List<Movimiento> movimientos = const [];
   List<Confirmacion> pendientes = const [];
+  String periodoResumen = 'mensual';
+  int mesesResumen = 1;
   bool cargando = false;
   bool ocupado = false;
   String? error;
+
+  int get _mesesEfectivos {
+    if (periodoResumen == 'mensual') return 1;
+    if (periodoResumen == 'comparativo') return mesesResumen.clamp(1, 6);
+    return 6;
+  }
+
+  Future<void> cambiarPeriodo(String nuevoPeriodo, {int? meses}) async {
+    final nuevoMeses = nuevoPeriodo == 'mensual'
+        ? 1
+        : (meses != null ? meses.clamp(1, 6) : mesesResumen.clamp(1, 6));
+    if (nuevoPeriodo == periodoResumen &&
+        nuevoMeses == mesesResumen &&
+        resumen != null) {
+      return;
+    }
+    periodoResumen = nuevoPeriodo;
+    mesesResumen = nuevoMeses;
+    try {
+      resumen = await _repo.resumen(
+        periodo: periodoResumen,
+        meses: _mesesEfectivos,
+      );
+      error = null;
+    } on ErrorApi catch (e) {
+      error = e.mensaje;
+    }
+    notifyListeners();
+  }
 
   Future<void> cargar() async {
     cargando = true;
@@ -35,7 +66,7 @@ class FinanzasControlador extends ChangeNotifier {
   Future<void> _recargar() async {
     try {
       final (res, movs, pend) = await (
-        _repo.resumen(),
+        _repo.resumen(periodo: periodoResumen, meses: _mesesEfectivos),
         _repo.movimientos(),
         _repo.confirmacionesPendientes(),
       ).wait;
@@ -66,7 +97,11 @@ class FinanzasControlador extends ChangeNotifier {
     return true;
   }
 
-  Future<IngresoRegistrado?> registrarIngreso(int monto, String descripcion) async {
+  Future<IngresoRegistrado?> registrarIngreso(
+    int monto,
+    String descripcion, {
+    DateTime? fecha,
+  }) async {
     if (monto <= 0) {
       error = 'El monto debe ser mayor a cero.';
       notifyListeners();
@@ -74,18 +109,25 @@ class FinanzasControlador extends ChangeNotifier {
     }
     IngresoRegistrado? resultado;
     final ok = await _accion(() async {
-      resultado = await _repo.registrarIngreso(monto, descripcion);
+      resultado = await _repo.registrarIngreso(monto, descripcion, fecha: fecha);
     });
     return ok ? resultado : null;
   }
 
-  Future<bool> registrarGasto(int monto, Categoria categoria, String descripcion) {
+  Future<bool> registrarGasto(
+    int monto,
+    Categoria categoria,
+    String descripcion, {
+    DateTime? fecha,
+  }) {
     if (monto <= 0) {
       error = 'El monto debe ser mayor a cero.';
       notifyListeners();
       return Future.value(false);
     }
-    return _accion(() => _repo.registrarGasto(monto, categoria, descripcion));
+    return _accion(
+      () => _repo.registrarGasto(monto, categoria, descripcion, fecha: fecha),
+    );
   }
 
   Future<bool> decidir(Confirmacion c, {required bool confirmar}) =>

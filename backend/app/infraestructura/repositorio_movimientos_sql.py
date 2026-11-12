@@ -17,6 +17,8 @@ from sqlalchemy import (
     String,
     Uuid,
     delete,
+    extract,
+    func,
     select,
     update,
 )
@@ -142,6 +144,85 @@ class RepositorioMovimientosSQL:
             .order_by(MovimientoTabla.fecha.desc(), MovimientoTabla.creado_en.desc())
         )
         return [_movimiento_a_dominio(fila) for fila in self._sesion.scalars(consulta)]
+
+    def listar_por_periodo(
+        self, usuario_id: UUID, anio: int, mes: int | None = None
+    ) -> list[Movimiento]:
+        condiciones = [
+            MovimientoTabla.usuario_id == usuario_id,
+            extract("year", MovimientoTabla.fecha) == anio,
+        ]
+        if mes is not None:
+            condiciones.append(extract("month", MovimientoTabla.fecha) == mes)
+        consulta = (
+            select(MovimientoTabla)
+            .where(*condiciones)
+            .order_by(MovimientoTabla.fecha.desc(), MovimientoTabla.creado_en.desc())
+        )
+        return [_movimiento_a_dominio(fila) for fila in self._sesion.scalars(consulta)]
+
+    def listar_por_periodos(
+        self, usuario_id: UUID, periodos: list[object]
+    ) -> list[Movimiento]:
+        if not periodos:
+            return []
+        pares = {(getattr(p, "anio"), getattr(p, "mes")) for p in periodos}
+        desde_anio = min(anio for anio, _ in pares)
+        consulta = (
+            select(MovimientoTabla)
+            .where(
+                MovimientoTabla.usuario_id == usuario_id,
+                extract("year", MovimientoTabla.fecha) >= desde_anio,
+            )
+            .order_by(MovimientoTabla.fecha.desc(), MovimientoTabla.creado_en.desc())
+        )
+        return [
+            _movimiento_a_dominio(fila)
+            for fila in self._sesion.scalars(consulta)
+            if (fila.fecha.year, fila.fecha.month) in pares
+        ]
+
+    def agrupar_por_periodo(
+        self, usuario_id: UUID, periodo: str, desde_anio: int
+    ) -> list[tuple[int, int | None, str, str | None, int]]:
+        col_anio = extract("year", MovimientoTabla.fecha)
+        if periodo == "anual":
+            consulta = (
+                select(
+                    col_anio,
+                    MovimientoTabla.tipo,
+                    MovimientoTabla.categoria,
+                    func.sum(MovimientoTabla.monto),
+                )
+                .where(
+                    MovimientoTabla.usuario_id == usuario_id,
+                    col_anio >= desde_anio,
+                )
+                .group_by(col_anio, MovimientoTabla.tipo, MovimientoTabla.categoria)
+            )
+            return [
+                (int(anio), None, str(tipo), None if cat is None else str(cat), int(total))
+                for anio, tipo, cat, total in self._sesion.execute(consulta).all()
+            ]
+        col_mes = extract("month", MovimientoTabla.fecha)
+        consulta = (
+            select(
+                col_anio,
+                col_mes,
+                MovimientoTabla.tipo,
+                MovimientoTabla.categoria,
+                func.sum(MovimientoTabla.monto),
+            )
+            .where(
+                MovimientoTabla.usuario_id == usuario_id,
+                col_anio >= desde_anio,
+            )
+            .group_by(col_anio, col_mes, MovimientoTabla.tipo, MovimientoTabla.categoria)
+        )
+        return [
+            (int(anio), int(mes), str(tipo), None if cat is None else str(cat), int(total))
+            for anio, mes, tipo, cat, total in self._sesion.execute(consulta).all()
+        ]
 
     def listar_confirmaciones_por_usuario(self, usuario_id: UUID) -> list[Confirmacion]:
         consulta = (

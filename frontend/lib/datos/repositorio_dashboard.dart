@@ -3,7 +3,7 @@ import 'cliente_api.dart';
 
 /// Datos para los gráficos del panel.
 abstract class RepositorioDashboard {
-  Future<List<MesTendencia>> tendencia({int meses = 6});
+  Future<List<MesTendencia>> tendencia({int meses = 6, String periodo = 'mensual'});
 }
 
 class RepositorioDashboardApi implements RepositorioDashboard {
@@ -12,8 +12,11 @@ class RepositorioDashboardApi implements RepositorioDashboard {
   final ClienteApi _api;
 
   @override
-  Future<List<MesTendencia>> tendencia({int meses = 6}) async {
-    final l = await _api.get('/tendencia?meses=$meses') as List<dynamic>;
+  Future<List<MesTendencia>> tendencia({
+    int meses = 6,
+    String periodo = 'mensual',
+  }) async {
+    final l = await _api.get('/tendencia?meses=$meses&periodo=$periodo') as List<dynamic>;
     return l.map((e) => MesTendencia.fromJson(e as Map<String, dynamic>)).toList();
   }
 }

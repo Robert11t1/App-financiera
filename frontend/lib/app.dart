@@ -100,7 +100,10 @@ class _ZonaAutenticada extends StatelessWidget {
           create: (_) => CuentaControlador(RepositorioCuentaApi(api)),
         ),
         ChangeNotifierProvider<MetasControlador>(
-          create: (_) => MetasControlador(RepositorioMetasApi(api)),
+          create: (ctx) => MetasControlador(
+            RepositorioMetasApi(api),
+            alActualizar: ctx.read<DashboardControlador>().cargar,
+          ),
         ),
       ],
       child: const PuertaConsentimientos(),
