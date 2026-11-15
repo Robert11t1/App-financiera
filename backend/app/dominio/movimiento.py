@@ -28,6 +28,7 @@ class Movimiento:
     descripcion: str
     fecha: date
     creado_en: datetime
+    tarjeta_id: UUID | None = None  # solo gastos: con qué tarjeta se pagó (opcional)
 
 
 def validar_monto(monto: object) -> int:

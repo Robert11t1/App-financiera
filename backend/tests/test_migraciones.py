@@ -25,6 +25,7 @@ TABLAS = {
     "intentos_login",
     "meta_ahorro",
     "aporte_meta",
+    "tarjetas",
 }
 
 

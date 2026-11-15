@@ -119,6 +119,7 @@ class FinanzasControlador extends ChangeNotifier {
     Categoria categoria,
     String descripcion, {
     DateTime? fecha,
+    String? tarjetaId,
   }) {
     if (monto <= 0) {
       error = 'El monto debe ser mayor a cero.';
@@ -126,7 +127,13 @@ class FinanzasControlador extends ChangeNotifier {
       return Future.value(false);
     }
     return _accion(
-      () => _repo.registrarGasto(monto, categoria, descripcion, fecha: fecha),
+      () => _repo.registrarGasto(
+        monto,
+        categoria,
+        descripcion,
+        fecha: fecha,
+        tarjetaId: tarjetaId,
+      ),
     );
   }
 

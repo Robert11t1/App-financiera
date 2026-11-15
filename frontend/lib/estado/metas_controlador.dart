@@ -36,7 +36,7 @@ class MetasControlador extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      metas = await _repo.listar();
+      metas = await _listarConAportes();
     } on ErrorApi catch (e) {
       error = e.mensaje;
     }
@@ -61,7 +61,7 @@ class MetasControlador extends ChangeNotifier {
     }
     return _accion(() async {
       await _repo.crear(nombre.trim(), monto!, fechaLimite);
-      metas = await _repo.listar();
+      metas = await _listarConAportes();
       await alActualizar?.call();
     });
   }
@@ -83,7 +83,7 @@ class MetasControlador extends ChangeNotifier {
     }
     return _accion(() async {
       abierta = await _repo.aportar(metaId, monto, fecha);
-      metas = await _repo.listar();
+      metas = await _listarConAportes();
       await alActualizar?.call();
     });
   }
@@ -91,7 +91,7 @@ class MetasControlador extends ChangeNotifier {
   Future<bool> eliminar(String metaId) => _accion(() async {
         await _repo.eliminar(metaId);
         abierta = null;
-        metas = await _repo.listar();
+        metas = await _listarConAportes();
         await alActualizar?.call();
       });
 
@@ -109,5 +109,19 @@ class MetasControlador extends ChangeNotifier {
       ocupado = false;
       notifyListeners();
     }
+  }
+
+  /// La lista del servidor no trae los aportes; se piden solo para las metas con plazo
+  /// que aún no se cumplen, porque con ellos se mide el ritmo de ahorro.
+  Future<List<MetaAhorro>> _listarConAportes() async {
+    final lista = await _repo.listar();
+    return Future.wait(lista.map((m) async {
+      if (m.cumplida || m.fechaLimite == null || m.aportes.isNotEmpty) return m;
+      try {
+        return await _repo.detalle(m.id);
+      } on ErrorApi {
+        return m;
+      }
+    }));
   }
 }

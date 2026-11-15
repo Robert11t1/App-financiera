@@ -45,6 +45,9 @@ class MovimientoTabla(Base):
     descripcion: Mapped[str] = mapped_column(String(200))
     fecha: Mapped[date] = mapped_column(Date)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Tarjeta con la que se pagó el gasto (tabla `tarjetas`). Sin clave foránea a propósito:
+    # al borrar una tarjeta, sus gastos se conservan y este campo se deja en None.
+    tarjeta_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True, index=True)
 
 
 class ConfirmacionTabla(Base):
@@ -71,6 +74,7 @@ def _movimiento_a_dominio(fila: MovimientoTabla) -> Movimiento:
         descripcion=fila.descripcion,
         fecha=fila.fecha,
         creado_en=fila.creado_en,
+        tarjeta_id=fila.tarjeta_id,
     )
 
 
@@ -97,6 +101,7 @@ def _fila_de_movimiento(movimiento: Movimiento) -> MovimientoTabla:
         descripcion=movimiento.descripcion,
         fecha=movimiento.fecha,
         creado_en=movimiento.creado_en,
+        tarjeta_id=movimiento.tarjeta_id,
     )
 
 

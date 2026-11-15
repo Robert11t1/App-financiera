@@ -31,6 +31,7 @@ from app.adaptadores.api.dependencias_consentimientos import obtener_repositorio
 from app.adaptadores.api.dependencias_cuenta import obtener_repositorio_cuenta
 from app.adaptadores.api.dependencias_metas import obtener_repositorio_metas
 from app.adaptadores.api.dependencias_movimientos import obtener_repositorio_movimientos
+from app.adaptadores.api.dependencias_tarjetas import obtener_repositorio_tarjetas
 from app.adaptadores.api.dependencias_recuperacion import (
     obtener_enviador_correo,
     obtener_repositorio_recuperacion,
@@ -46,6 +47,7 @@ from app.adaptadores.api.rutas_metas import router as router_metas
 from app.adaptadores.api.rutas_movimientos import router as router_movimientos
 from app.adaptadores.api.rutas_recuperacion import router as router_recuperacion
 from app.adaptadores.api.rutas_salud import router as router_salud
+from app.adaptadores.api.rutas_tarjetas import router as router_tarjetas
 from app.adaptadores.api.rutas_usuarios import router as router_usuarios
 from app.infraestructura.base_de_datos import crear_fabrica_sesiones, crear_tablas
 from app.infraestructura.cifrador import CifradorFernet
@@ -60,6 +62,7 @@ from app.infraestructura.repositorio_intentos_sql import RepositorioIntentosSQL
 from app.infraestructura.repositorio_metas_sql import RepositorioMetasSQL
 from app.infraestructura.repositorio_movimientos_sql import RepositorioMovimientosSQL
 from app.infraestructura.repositorio_recuperacion_sql import RepositorioRecuperacionSQL
+from app.infraestructura.repositorio_tarjetas_sql import RepositorioTarjetasSQL
 from app.infraestructura.repositorio_tokens_sql import RepositorioTokensSQL
 from app.infraestructura.repositorio_usuarios_sql import RepositorioUsuariosSQL
 from tests.dobles_bancos import ProveedorBancarioFalso
@@ -102,6 +105,10 @@ def crear_cliente() -> TestClient:
     def metas_de_prueba():
         with fabrica() as sesion:
             yield RepositorioMetasSQL(sesion)
+
+    def tarjetas_de_prueba():
+        with fabrica() as sesion:
+            yield RepositorioTarjetasSQL(sesion)
 
     def tokens_de_prueba():
         with fabrica() as sesion:
@@ -148,6 +155,7 @@ def crear_cliente() -> TestClient:
         router_bancos,
         router_inversion,
         router_metas,
+        router_tarjetas,
     ):
         app.include_router(router)
     # Cualquier ruta que pida la sesión directamente (por ejemplo /salud/listo) usa la de prueba.
@@ -155,6 +163,7 @@ def crear_cliente() -> TestClient:
     app.dependency_overrides[obtener_repositorio_usuarios] = usuarios_de_prueba
     app.dependency_overrides[obtener_repositorio_movimientos] = movimientos_de_prueba
     app.dependency_overrides[obtener_repositorio_metas] = metas_de_prueba
+    app.dependency_overrides[obtener_repositorio_tarjetas] = tarjetas_de_prueba
     app.dependency_overrides[obtener_repositorio_tokens] = tokens_de_prueba
     app.dependency_overrides[obtener_repositorio_intentos] = intentos_de_prueba
     app.dependency_overrides[obtener_repositorio_cuenta] = cuenta_de_prueba
