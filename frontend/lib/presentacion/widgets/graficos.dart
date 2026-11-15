@@ -3,58 +3,61 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../dominio/modelos.dart';
+import '../../dominio/ritmo_meta.dart';
 import '../../nucleo/formato.dart';
 import '../../nucleo/tema.dart';
 
-/// Notificación visual discreta cuando el saldo disponible (Ingresos - Gastos) no alcanza la meta.
-class AlertaLimiteMeta extends StatelessWidget {
-  const AlertaLimiteMeta({
-    super.key,
-    required this.montoMeta,
-    this.disponible,
-    this.nombreMeta,
-  });
+/// Aviso sobre el plazo de una meta: depende del ritmo de aportes y de los días que quedan,
+/// no del saldo del mes.
+class AvisoRitmoMeta extends StatelessWidget {
+  const AvisoRitmoMeta({super.key, required this.aviso});
 
-  final int montoMeta;
-  final int? disponible;
-  final String? nombreMeta;
+  final AvisoMeta aviso;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final etiquetaMeta = (nombreMeta != null && nombreMeta!.trim().isNotEmpty)
-        ? '"$nombreMeta" (${clp(montoMeta)})'
-        : clp(montoMeta);
-    final detalleDisponible =
-        disponible != null ? ' (disponible: ${clp(disponible!)})' : '';
+    final color = switch (aviso.nivel) {
+      NivelAvisoMeta.riesgo => Colores.error,
+      NivelAvisoMeta.atencion => Colores.estabilidad,
+      NivelAvisoMeta.vencida => tema.colorScheme.onSurfaceVariant,
+    };
+    final icono = aviso.nivel == NivelAvisoMeta.vencida
+        ? Icons.event_busy_rounded
+        : Icons.warning_amber_rounded;
     return Semantics(
       liveRegion: true,
-      label:
-          'Meta en riesgo o no cumplida: el saldo disponible es menor que la meta $etiquetaMeta.',
+      label: '${aviso.titulo}. ${aviso.mensaje}',
       child: Container(
         margin: const EdgeInsets.only(top: 10, bottom: 4),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Colores.error.withValues(alpha: 0.08),
+          color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colores.error.withValues(alpha: 0.45)),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
-              Icons.warning_amber_rounded,
-              color: Colores.error,
-              size: 20,
-            ),
+            Icon(icono, color: color, size: 20),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                'Meta en riesgo / no cumplida: tu saldo disponible$detalleDisponible es menor que el monto requerido por la meta $etiquetaMeta.',
-                style: tema.textTheme.bodySmall?.copyWith(
-                  color: Colores.error,
-                  fontWeight: FontWeight.w600,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    aviso.titulo,
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    aviso.mensaje,
+                    style: tema.textTheme.bodySmall?.copyWith(color: color),
+                  ),
+                ],
               ),
             ),
           ],

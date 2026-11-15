@@ -5,13 +5,15 @@ import '../estado/banco_controlador.dart';
 import '../estado/finanzas_controlador.dart';
 import '../estado/metas_controlador.dart';
 import '../estado/sesion_controlador.dart';
+import '../estado/tarjetas_controlador.dart';
 import 'pagina_confirmaciones.dart';
 import 'pagina_inicio.dart';
 import 'pagina_mas.dart';
 import 'pagina_metas.dart';
 import 'pagina_movimientos.dart';
+import 'pagina_tarjetas.dart';
 
-/// Contenedor con la barra inferior: Resumen, Confirmar, Movimientos, Metas y Más (Banco y Aprender).
+/// Contenedor con la barra inferior: Resumen, Confirmar, Movimientos, Metas, Tarjetas y Más (Banco y Aprender).
 class PantallaPrincipal extends StatefulWidget {
   const PantallaPrincipal({super.key});
 
@@ -30,6 +32,7 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
       context.read<FinanzasControlador>().cargar();
       context.read<BancoControlador>().cargar();
       context.read<MetasControlador>().cargar();
+      context.read<TarjetasControlador>().cargar();
     });
   }
 
@@ -84,12 +87,17 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
           const PaginaConfirmaciones(),
           const PaginaMovimientos(),
           const PaginaMetas(),
+          const PaginaTarjetas(),
           const PaginaMas(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _pestana,
-        onDestinationSelected: (i) => setState(() => _pestana = i),
+        onDestinationSelected: (i) {
+          setState(() => _pestana = i);
+          // Los gastos pueden haber cambiado desde la última vez: se refresca el tarjetero.
+          if (i == 4) context.read<TarjetasControlador>().cargar();
+        },
         destinations: [
           const NavigationDestination(
             icon: Icon(Icons.pie_chart_outline),
@@ -118,6 +126,11 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
             icon: Icon(Icons.flag_outlined),
             selectedIcon: Icon(Icons.flag),
             label: 'Metas',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.credit_card_outlined),
+            selectedIcon: Icon(Icons.credit_card),
+            label: 'Tarjetas',
           ),
           const NavigationDestination(
             icon: Icon(Icons.more_horiz),

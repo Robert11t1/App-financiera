@@ -100,22 +100,6 @@ class DashboardControlador extends ChangeNotifier {
   /// Saldo disponible real del periodo activo (Ingresos - Gastos).
   int get disponiblePeriodo => ingresosPeriodo - gastosPeriodo;
 
-  /// Evalúa la capacidad real de cumplir la meta usando el saldo disponible (Ingresos - Gastos)
-  /// frente al monto objetivo de la meta. Solo aplica en vistas mensuales ('mensual' y 'comparativo');
-  /// excluye 'anual'. Si Disponible >= Meta, oculta la alerta roja.
-  bool get alertaMetaSuperada {
-    if (esAnual) return false;
-    final limite = limiteMeta;
-    if (limite == null || limite <= 0 || !hayDatos) return false;
-    if (esMensualSimple) {
-      final m = actual;
-      if (m == null) return false;
-      final disponible = m.ingresos - m.gastos;
-      return disponible < limite;
-    }
-    return disponiblePeriodo < limite;
-  }
-
   /// Gastos por categoría del periodo activo, solo las que tienen gasto, de mayor a menor.
   /// En Mensual y Filtro mensual suma todos los meses del rango activo; en Anual usa el año actual.
   List<MapEntry<Categoria, int>> get gastosDelMes {

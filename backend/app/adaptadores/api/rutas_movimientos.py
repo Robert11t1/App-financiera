@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.adaptadores.api.dependencias_auth import obtener_usuario_actual_id
 from app.adaptadores.api.dependencias_metas import obtener_repositorio_metas
 from app.adaptadores.api.dependencias_movimientos import obtener_repositorio_movimientos
+from app.adaptadores.api.dependencias_tarjetas import obtener_repositorio_tarjetas
 from app.adaptadores.api.rutas_confirmaciones import RespuestaConfirmacion, a_respuesta
 from app.casos_de_uso.editar_movimiento import editar_movimiento
 from app.casos_de_uso.eliminar_movimiento import eliminar_movimiento
@@ -24,10 +25,15 @@ from app.casos_de_uso.obtener_tendencia import (
 )
 from app.casos_de_uso.puertos import RepositorioMovimientos
 from app.casos_de_uso.puertos_metas import RepositorioMetas
+from app.casos_de_uso.puertos_tarjetas import RepositorioTarjetas
 from app.casos_de_uso.registrar_gasto import registrar_gasto
 from app.casos_de_uso.registrar_ingreso import registrar_ingreso
 from app.dominio.categorias import Categoria
-from app.dominio.errores import EdicionNoPermitida, MovimientoInvalido, MovimientoNoEncontrado
+from app.dominio.errores import (
+    EdicionNoPermitida,
+    MovimientoInvalido,
+    MovimientoNoEncontrado,
+)
 from app.dominio.meta import ProgresoMeta
 from app.dominio.movimiento import Movimiento
 from app.dominio.periodo import Periodo
@@ -40,6 +46,7 @@ TipoPeriodo = Literal["mensual", "comparativo", "anual"]
 UsuarioActual = Annotated[UUID, Depends(obtener_usuario_actual_id)]
 Repositorio = Annotated[RepositorioMovimientos, Depends(obtener_repositorio_movimientos)]
 RepositorioMetasDep = Annotated[RepositorioMetas, Depends(obtener_repositorio_metas)]
+RepositorioTarjetasDep = Annotated[RepositorioTarjetas, Depends(obtener_repositorio_tarjetas)]
 
 _RESPUESTAS_PROTEGIDAS = {
     401: {"description": "Falta el token o es inválido o está vencido"},
@@ -71,6 +78,7 @@ class SolicitudGasto(BaseModel):
     categoria: Categoria
     descripcion: Descripcion
     fecha: date | None = None
+    tarjeta_id: UUID | None = None  # con qué tarjeta del tarjetero se pagó (opcional)
 
 
 class RespuestaReparto(BaseModel):
@@ -218,12 +226,23 @@ def post_ingreso(
     "/gastos",
     response_model=RespuestaGasto,
     status_code=201,
-    responses=_RESPUESTAS_PROTEGIDAS,
+    responses={
+        **_RESPUESTAS_PROTEGIDAS,
+        404: {"description": "La tarjeta indicada no existe (o es de otra persona)"},
+    },
 )
 def post_gasto(
-    solicitud: SolicitudGasto, usuario_id: UsuarioActual, repositorio: Repositorio
+    solicitud: SolicitudGasto,
+    usuario_id: UsuarioActual,
+    repositorio: Repositorio,
+    tarjetas: RepositorioTarjetasDep,
 ) -> RespuestaGasto:
-    """Registra un gasto contra una de las cuatro categorías."""
+    """Registra un gasto contra una de las cuatro categorías (y, si quieres, una tarjeta)."""
+    if (
+        solicitud.tarjeta_id is not None
+        and tarjetas.buscar_tarjeta(usuario_id, solicitud.tarjeta_id) is None
+    ):
+        raise HTTPException(status_code=404, detail="No existe esa tarjeta")
     try:
         movimiento = registrar_gasto(
             usuario_id,
@@ -232,6 +251,7 @@ def post_gasto(
             solicitud.descripcion,
             solicitud.fecha,
             repositorio,
+            tarjeta_id=solicitud.tarjeta_id,
         )
     except MovimientoInvalido as error:
         raise HTTPException(status_code=422, detail=str(error)) from error

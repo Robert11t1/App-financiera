@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../dominio/modelos.dart';
+import '../dominio/ritmo_meta.dart';
 import '../estado/dashboard_controlador.dart';
 import '../estado/finanzas_controlador.dart';
 import '../estado/metas_controlador.dart';
+import '../estado/tarjetas_controlador.dart';
 import '../nucleo/formato.dart';
 import '../nucleo/tema.dart';
 import 'hoja_gasto.dart';
@@ -21,12 +23,16 @@ class PaginaInicio extends StatelessWidget {
 
   void _abrirIngreso(BuildContext context) {
     final f = context.read<FinanzasControlador>();
+    final t = context.read<TarjetasControlador>();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => ChangeNotifierProvider<FinanzasControlador>.value(
-        value: f,
+      builder: (ctx) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider<FinanzasControlador>.value(value: f),
+          ChangeNotifierProvider<TarjetasControlador>.value(value: t),
+        ],
         child: Padding(
           padding:
               EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
@@ -447,14 +453,10 @@ class _PanelGraficos extends StatelessWidget {
                   fechaLimiteMeta: d.esAnual ? null : fechaMeta,
                   mostrarDiasMeta: d.esComparativo && fechaMeta != null,
                 ),
-              if (!d.esAnual && d.alertaMetaSuperada && limiteMeta != null)
-                AlertaLimiteMeta(
-                  montoMeta: limiteMeta,
-                  disponible: d.esMensualSimple
-                      ? d.actual?.balance
-                      : d.disponiblePeriodo,
-                  nombreMeta: metaActiva?.nombre,
-                ),
+              if (!d.esAnual) ...[
+                if (avisoMasUrgente(listaMetas, DateTime.now()) case final aviso?)
+                  AvisoRitmoMeta(aviso: aviso),
+              ],
               if (d.actual != null && d.hayDatos) ...[
                 const SizedBox(height: 6),
                 Text(_textoSaldoPeriodo(d)),

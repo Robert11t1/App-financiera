@@ -36,6 +36,7 @@ class _RepoFalso implements RepositorioFinanzas {
     Categoria c,
     String d, {
     DateTime? fecha,
+    String? tarjetaId,
   }) async {}
 
   @override

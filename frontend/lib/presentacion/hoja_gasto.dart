@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../dominio/modelos.dart';
+import '../dominio/tarjeta.dart';
 import '../estado/finanzas_controlador.dart';
+import '../estado/tarjetas_controlador.dart';
 import '../nucleo/formato.dart';
 import 'widgets/aviso_error.dart';
 
@@ -31,6 +33,7 @@ class _HojaGastoState extends State<HojaGasto> {
   final _descripcion = TextEditingController();
   Categoria _categoria = Categoria.necesidades;
   DateTime _fecha = _hoySinHora();
+  String? _tarjetaId;
   String? _error;
   bool _ocupado = false;
 
@@ -61,6 +64,7 @@ class _HojaGastoState extends State<HojaGasto> {
       return;
     }
     final finanzas = context.read<FinanzasControlador>();
+    final tarjetas = context.read<TarjetasControlador>();
     final navegador = Navigator.of(context);
     setState(() {
       _ocupado = true;
@@ -73,9 +77,12 @@ class _HojaGastoState extends State<HojaGasto> {
       _categoria,
       texto.isEmpty ? 'Gasto' : texto,
       fecha: fechaPura,
+      tarjetaId: _tarjetaId,
     );
     if (!mounted) return;
     if (ok) {
+      // Lo gastado con la tarjeta cambió: se refresca su cupo y lo por pagar.
+      if (_tarjetaId != null) tarjetas.cargar();
       navegador.pop();
     } else {
       setState(() {
@@ -88,6 +95,7 @@ class _HojaGastoState extends State<HojaGasto> {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    final tarjetas = context.watch<TarjetasControlador>().tarjetas;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       child: Column(
@@ -116,6 +124,22 @@ class _HojaGastoState extends State<HojaGasto> {
             ],
             onChanged: (v) => setState(() => _categoria = v ?? _categoria),
           ),
+          if (tarjetas.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String?>(
+              initialValue: _tarjetaId,
+              decoration: const InputDecoration(labelText: 'Pagado con (opcional)'),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('Sin tarjeta')),
+                for (final Tarjeta t in tarjetas)
+                  DropdownMenuItem<String?>(
+                    value: t.id,
+                    child: Text('${t.alias} ····${t.ultimos4}'),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _tarjetaId = v),
+            ),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: _descripcion,

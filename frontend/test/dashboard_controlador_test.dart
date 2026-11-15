@@ -89,48 +89,6 @@ void main() {
     expect(_mes('raro', 0, 0).etiqueta, 'raro');
   });
 
-  test('alerta de meta evalúa Disponible = Ingresos - Gastos frente a Meta y se excluye en anual', () async {
-    final repo = _RepoFalso([
-      _mes('2026-10', 300000, 150000), // disponible: 150000
-      _mes('2026-11', 400000, 250000), // disponible: 150000 (acumulado: 300000)
-    ]);
-    final c = DashboardControlador(repo);
-    c.actualizarMetaActiva(const MetaAhorro(
-      id: 'm1',
-      nombre: 'Fondo',
-      montoObjetivo: 200000,
-      fechaLimite: '2026-12-31',
-      ahorrado: 50000,
-      falta: 150000,
-      porcentaje: 25,
-      cumplida: false,
-    ));
-    await c.cargar();
-    // En mensual simple: disponible nov = 150000 < meta 200000 -> alerta activa
-    expect(c.alertaMetaSuperada, isTrue);
-
-    // En comparativo (2 meses): disponible acumulado = 300000 >= meta 200000 -> oculta alerta
-    await c.cambiarPeriodo('comparativo', nuevosMeses: 2);
-    expect(c.alertaMetaSuperada, isFalse);
-
-    // Si el disponible acumulado es menor que la meta (300000 < 500000) -> alerta activa
-    c.actualizarMetaActiva(const MetaAhorro(
-      id: 'm2',
-      nombre: 'Viaje',
-      montoObjetivo: 500000,
-      fechaLimite: '2026-12-31',
-      ahorrado: 0,
-      falta: 500000,
-      porcentaje: 0,
-      cumplida: false,
-    ));
-    expect(c.alertaMetaSuperada, isTrue);
-
-    // En vista anual nunca se muestra la alerta
-    await c.cambiarPeriodo('anual');
-    expect(c.alertaMetaSuperada, isFalse);
-  });
-
   test('diasParaMeta calcula días faltantes por mes en la comparativa', () {
     final oct = _mes('2026-10', 100000, 50000);
     final nov = _mes('2026-11', 100000, 50000);

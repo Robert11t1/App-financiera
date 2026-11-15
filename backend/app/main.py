@@ -14,6 +14,7 @@ from app.adaptadores.api.rutas_metas import router as router_metas
 from app.adaptadores.api.rutas_movimientos import router as router_movimientos
 from app.adaptadores.api.rutas_recuperacion import router as router_recuperacion
 from app.adaptadores.api.rutas_salud import router as router_salud
+from app.adaptadores.api.rutas_tarjetas import router as router_tarjetas
 from app.adaptadores.api.rutas_usuarios import router as router_usuarios
 
 app = FastAPI(title="HelpFinance API", version="0.1.0")
@@ -38,3 +39,4 @@ app.include_router(router_actividad)
 app.include_router(router_bancos)
 app.include_router(router_inversion)
 app.include_router(router_metas)
+app.include_router(router_tarjetas)

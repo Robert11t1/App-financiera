@@ -21,6 +21,7 @@ abstract class RepositorioFinanzas {
     Categoria categoria,
     String descripcion, {
     DateTime? fecha,
+    String? tarjetaId,
   });
   Future<List<Confirmacion>> confirmacionesPendientes();
   Future<void> decidir(String confirmacionId, {required bool confirmar});
@@ -55,12 +56,14 @@ class RepositorioFinanzasApi implements RepositorioFinanzas {
     Categoria categoria,
     String descripcion, {
     DateTime? fecha,
+    String? tarjetaId,
   }) async {
     await _api.post('/gastos', cuerpo: {
       'monto': monto,
       'categoria': categoria.clave,
       'descripcion': descripcion,
       if (fecha != null) 'fecha': _isoFecha(fecha),
+      if (tarjetaId != null) 'tarjeta_id': tarjetaId,
     });
   }
 

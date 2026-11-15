@@ -63,3 +63,11 @@ class MetaInvalida(ErrorDeDominio):
 
 class MetaNoEncontrada(ErrorDeDominio):
     """No existe esa meta, o pertenece a otra persona (no se distingue a propósito)."""
+
+
+class TarjetaInvalida(ErrorDeDominio):
+    """Una tarjeta con datos que no cumplen las reglas (nombre, últimos 4 dígitos, cupo...)."""
+
+
+class TarjetaNoEncontrada(ErrorDeDominio):
+    """No existe esa tarjeta, o pertenece a otra persona (no se distingue a propósito)."""

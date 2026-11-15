@@ -24,6 +24,7 @@ def registrar_gasto(
     fecha: date | None,
     repositorio: RepositorioMovimientos,
     hoy: date | None = None,
+    tarjeta_id: UUID | None = None,
 ) -> Movimiento:
     if not isinstance(categoria, Categoria):
         raise MovimientoInvalido("La categoría no es válida")
@@ -38,6 +39,7 @@ def registrar_gasto(
         descripcion=validar_descripcion(descripcion),
         fecha=validar_fecha(fecha or hoy, hoy),
         creado_en=ahora,
+        tarjeta_id=tarjeta_id,
     )
     repositorio.guardar(movimiento)
     return movimiento
