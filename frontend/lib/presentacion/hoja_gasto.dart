@@ -38,6 +38,18 @@ class _HojaGastoState extends State<HojaGasto> {
   bool _ocupado = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final tarjetas = context.read<TarjetasControlador>();
+      if (tarjetas.tarjetas.isEmpty && !tarjetas.cargando) {
+        tarjetas.cargar();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _monto.dispose();
     _descripcion.dispose();

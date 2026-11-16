@@ -13,17 +13,13 @@ class PaginaTarjetas extends StatelessWidget {
   const PaginaTarjetas({super.key});
 
   void _hoja(BuildContext context, Widget Function() hoja) {
-    final c = context.read<TarjetasControlador>();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => ChangeNotifierProvider<TarjetasControlador>.value(
-        value: c,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: hoja(),
-        ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: hoja(),
       ),
     );
   }

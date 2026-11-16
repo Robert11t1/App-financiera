@@ -6,7 +6,6 @@ import '../dominio/ritmo_meta.dart';
 import '../estado/dashboard_controlador.dart';
 import '../estado/finanzas_controlador.dart';
 import '../estado/metas_controlador.dart';
-import '../estado/tarjetas_controlador.dart';
 import '../nucleo/formato.dart';
 import '../nucleo/tema.dart';
 import 'hoja_gasto.dart';
@@ -23,16 +22,12 @@ class PaginaInicio extends StatelessWidget {
 
   void _abrirIngreso(BuildContext context) {
     final f = context.read<FinanzasControlador>();
-    final t = context.read<TarjetasControlador>();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => MultiProvider(
-        providers: [
-          ChangeNotifierProvider<FinanzasControlador>.value(value: f),
-          ChangeNotifierProvider<TarjetasControlador>.value(value: t),
-        ],
+      builder: (ctx) => ChangeNotifierProvider<FinanzasControlador>.value(
+        value: f,
         child: Padding(
           padding:
               EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),

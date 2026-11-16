@@ -35,6 +35,9 @@ class AppFinanciera extends StatelessWidget {
       providers: [
         Provider<ClienteApi>.value(value: api),
         ChangeNotifierProvider<SesionControlador>.value(value: sesion),
+        ChangeNotifierProvider<TarjetasControlador>(
+          create: (_) => TarjetasControlador(RepositorioTarjetasApi(api)),
+        ),
       ],
       child: MaterialApp(
         title: 'HelpFinance',
@@ -106,9 +109,6 @@ class _ZonaAutenticada extends StatelessWidget {
             RepositorioMetasApi(api),
             alActualizar: ctx.read<DashboardControlador>().cargar,
           ),
-        ),
-        ChangeNotifierProvider<TarjetasControlador>(
-          create: (_) => TarjetasControlador(RepositorioTarjetasApi(api)),
         ),
       ],
       child: const PuertaConsentimientos(),
