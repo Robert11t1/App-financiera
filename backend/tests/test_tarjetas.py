@@ -75,6 +75,14 @@ class RepositorioTarjetasEnMemoria:
             for f, m in filas[:limite]
         ]
 
+    def ingresado_en_tarjeta(
+        self, usuario_id: UUID, tarjeta_id: UUID, desde: date, hasta: date
+    ) -> int:
+        return 0  # estas pruebas solo ven gastos
+
+    def ultimos_ingresos(self, usuario_id: UUID, tarjeta_id: UUID, limite: int) -> list:
+        return []
+
 
 def credito(repo, **extra):
     datos = {

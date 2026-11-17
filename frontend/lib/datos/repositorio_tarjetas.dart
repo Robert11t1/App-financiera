@@ -1,5 +1,19 @@
+import '../dominio/modelos.dart';
 import '../dominio/tarjeta.dart';
 import 'cliente_api.dart';
+
+/// Datos de intención de conexión (`Link Intent`) devueltos por el backend para el widget Fintoc.
+class IntencionFintoc {
+  const IntencionFintoc({required this.widgetToken, this.publicKey});
+
+  final String widgetToken;
+  final String? publicKey;
+
+  factory IntencionFintoc.fromJson(Map<String, dynamic> j) => IntencionFintoc(
+        widgetToken: (j['widget_token'] as String? ?? '').trim(),
+        publicKey: (j['public_key'] as String?)?.trim(),
+      );
+}
 
 /// Tarjetero. La app no guarda números completos ni mueve dinero: solo anota.
 abstract class RepositorioTarjetas {
@@ -7,6 +21,9 @@ abstract class RepositorioTarjetas {
   Future<Tarjeta> crear(DatosTarjeta datos);
   Future<Tarjeta> detalle(String tarjetaId);
   Future<void> eliminar(String tarjetaId);
+  Future<IntencionFintoc?> crearIntencionFintoc();
+  Future<void> vincularFintoc(String tarjetaId, String exchangeToken);
+  Future<ResultadoSincronizacion> sincronizar(String tarjetaId);
 }
 
 /// Lo que la persona escribe al agregar una tarjeta.
@@ -63,5 +80,28 @@ class RepositorioTarjetasApi implements RepositorioTarjetas {
   @override
   Future<void> eliminar(String tarjetaId) async {
     await _api.delete(_ruta(tarjetaId));
+  }
+
+  @override
+  Future<IntencionFintoc?> crearIntencionFintoc() async {
+    final d = await _api.post('/tarjetas/intencion-fintoc')
+        as Map<String, dynamic>;
+    final intencion = IntencionFintoc.fromJson(d);
+    return intencion.widgetToken.isEmpty ? null : intencion;
+  }
+
+  @override
+  Future<void> vincularFintoc(String tarjetaId, String exchangeToken) async {
+    await _api.post(
+      '${_ruta(tarjetaId)}/vincular-fintoc',
+      cuerpo: {'exchange_token': exchangeToken.trim()},
+    );
+  }
+
+  @override
+  Future<ResultadoSincronizacion> sincronizar(String tarjetaId) async {
+    final d = await _api.post('${_ruta(tarjetaId)}/sincronizar')
+        as Map<String, dynamic>;
+    return ResultadoSincronizacion.fromJson(d);
   }
 }

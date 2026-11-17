@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../dominio/tarjeta.dart';
 import '../../nucleo/formato.dart';
 
-/// La tarjeta dibujada como en una billetera del celular: color, banco, últimos 4 dígitos
-/// y, en las de crédito, cupo disponible y próximo pago.
+/// La tarjeta dibujada como en una billetera del celular: color, banco, últimos 4 dígitos,
+/// estado Open Banking y, en las de crédito, cupo disponible y próximo pago.
 class TarjetaVisual extends StatelessWidget {
   const TarjetaVisual(this.tarjeta, {super.key, this.alTocar});
 
@@ -64,6 +64,36 @@ class TarjetaVisual extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(t.banco, style: TextStyle(color: suave)),
+                  if (t.estaVinculada) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: Colors.greenAccent.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.link, color: Colors.greenAccent, size: 14),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              t.textoVinculacion,
+                              style: const TextStyle(
+                                color: blanco,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   Text('••••  ••••  ••••  ${t.ultimos4}',
                       style: const TextStyle(
@@ -109,6 +139,13 @@ class TarjetaVisual extends StatelessWidget {
                     Text(clp(t.gastadoMes),
                         style: const TextStyle(
                             color: blanco, fontSize: 22, fontWeight: FontWeight.w800)),
+                  ],
+                  if (t.estaVinculada || t.ingresadoMes > 0) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Ingresos este mes: ${clp(t.ingresadoMes)} · Gastos este mes: ${clp(t.gastadoMes)}',
+                      style: TextStyle(color: suave, fontSize: 12),
+                    ),
                   ],
                 ],
               ),

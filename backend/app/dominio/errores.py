@@ -71,3 +71,19 @@ class TarjetaInvalida(ErrorDeDominio):
 
 class TarjetaNoEncontrada(ErrorDeDominio):
     """No existe esa tarjeta, o pertenece a otra persona (no se distingue a propósito)."""
+
+
+class TarjetaYaVinculada(ErrorDeDominio):
+    """La tarjeta ya está vinculada con el banco, o esa cuenta ya está vinculada a otra tarjeta."""
+
+
+class TarjetaNoVinculada(ErrorDeDominio):
+    """La tarjeta todavía no está vinculada con el banco (Open Banking)."""
+
+
+class MovimientoPendienteNoEncontrado(ErrorDeDominio):
+    """No existe ese movimiento pendiente, o pertenece a otra persona."""
+
+
+class MovimientoPendienteYaResuelto(ErrorDeDominio):
+    """El movimiento pendiente ya fue confirmado o descartado; una decisión no se repite."""

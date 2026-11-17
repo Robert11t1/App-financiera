@@ -25,6 +25,13 @@ abstract class RepositorioFinanzas {
   });
   Future<List<Confirmacion>> confirmacionesPendientes();
   Future<void> decidir(String confirmacionId, {required bool confirmar});
+  Future<List<MovimientoPendiente>> movimientosPendientes();
+  Future<void> confirmarMovimientoPendiente(
+    String id, {
+    String? descripcion,
+    Categoria? categoria,
+  });
+  Future<void> descartarMovimientoPendiente(String id);
   Future<Resumen> resumen({String? mes, String? periodo, int? meses});
   Future<List<Movimiento>> movimientos();
   Future<void> eliminarMovimiento(String id);
@@ -79,6 +86,34 @@ class RepositorioFinanzasApi implements RepositorioFinanzas {
   Future<void> decidir(String confirmacionId, {required bool confirmar}) async {
     await _api.post('/confirmaciones/$confirmacionId/decision',
         cuerpo: {'decision': confirmar ? 'confirmar' : 'rechazar'});
+  }
+
+  @override
+  Future<List<MovimientoPendiente>> movimientosPendientes() async {
+    final l = await _api.get('/movimientos-pendientes') as List<dynamic>;
+    return l
+        .map((e) => MovimientoPendiente.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<void> confirmarMovimientoPendiente(
+    String id, {
+    String? descripcion,
+    Categoria? categoria,
+  }) async {
+    await _api.post(
+      '/movimientos-pendientes/${Uri.encodeComponent(id)}/confirmar',
+      cuerpo: {
+        if (descripcion != null) 'descripcion': descripcion,
+        if (categoria != null) 'categoria': categoria.clave,
+      },
+    );
+  }
+
+  @override
+  Future<void> descartarMovimientoPendiente(String id) async {
+    await _api.post('/movimientos-pendientes/${Uri.encodeComponent(id)}/descartar');
   }
 
   @override

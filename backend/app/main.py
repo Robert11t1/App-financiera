@@ -9,6 +9,7 @@ from app.adaptadores.api.rutas_bancos import router as router_bancos
 from app.adaptadores.api.rutas_confirmaciones import router as router_confirmaciones
 from app.adaptadores.api.rutas_consentimientos import router as router_consentimientos
 from app.adaptadores.api.rutas_cuenta import router as router_cuenta
+from app.adaptadores.api.rutas_fintoc import router as router_fintoc
 from app.adaptadores.api.rutas_inversion import router as router_inversion
 from app.adaptadores.api.rutas_metas import router as router_metas
 from app.adaptadores.api.rutas_movimientos import router as router_movimientos
@@ -40,3 +41,4 @@ app.include_router(router_bancos)
 app.include_router(router_inversion)
 app.include_router(router_metas)
 app.include_router(router_tarjetas)
+app.include_router(router_fintoc)

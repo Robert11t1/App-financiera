@@ -30,7 +30,7 @@ def obtener_repositorio_enlaces(
 
 
 def obtener_proveedor_bancario() -> ProveedorFintoc:
-    clave = os.getenv("FINTOC_SECRET_KEY")
+    clave = (os.getenv("FINTOC_SECRET_KEY") or "").strip()
     if not clave:
         raise HTTPException(503, "La conexión bancaria no está configurada (falta Fintoc)")
     return ProveedorFintoc(clave)
@@ -38,7 +38,7 @@ def obtener_proveedor_bancario() -> ProveedorFintoc:
 
 def obtener_clave_publica_fintoc() -> str:
     """La clave pública (pk_...) que el widget de Fintoc necesita. No es secreta."""
-    clave = os.getenv("FINTOC_PUBLIC_KEY")
+    clave = (os.getenv("FINTOC_PUBLIC_KEY") or "").strip()
     if not clave:
         raise HTTPException(
             503, "La conexión bancaria no está configurada (falta la clave pública)"

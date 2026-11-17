@@ -8,7 +8,29 @@ import 'package:flutter_test/flutter_test.dart';
 class _RepoFalso implements RepositorioFinanzas {
   int cargas = 0;
   final decisiones = <String, bool>{};
+  final confirmados = <String, Map<String, Object?>>{};
+  final descartados = <String>[];
   ErrorApi? fallo;
+  List<MovimientoPendiente> movPendientes = [
+    const MovimientoPendiente(
+      id: 'mp1',
+      tarjetaId: 't1',
+      tarjetaAlias: 'Visa',
+      tarjetaUltimos4: '4321',
+      monto: 50000,
+      tipo: 'INGRESO',
+      fecha: '2026-11-16',
+    ),
+    const MovimientoPendiente(
+      id: 'mp2',
+      tarjetaId: 't1',
+      tarjetaAlias: 'Visa',
+      tarjetaUltimos4: '4321',
+      monto: 12000,
+      tipo: 'GASTO',
+      fecha: '2026-11-16',
+    ),
+  ];
 
   @override
   Future<IngresoRegistrado> registrarIngreso(
@@ -55,6 +77,26 @@ class _RepoFalso implements RepositorioFinanzas {
   @override
   Future<void> decidir(String id, {required bool confirmar}) async {
     decisiones[id] = confirmar;
+  }
+
+  @override
+  Future<List<MovimientoPendiente>> movimientosPendientes() async =>
+      List.of(movPendientes);
+
+  @override
+  Future<void> confirmarMovimientoPendiente(
+    String id, {
+    String? descripcion,
+    Categoria? categoria,
+  }) async {
+    confirmados[id] = {'descripcion': descripcion, 'categoria': categoria};
+    movPendientes.removeWhere((m) => m.id == id);
+  }
+
+  @override
+  Future<void> descartarMovimientoPendiente(String id) async {
+    descartados.add(id);
+    movPendientes.removeWhere((m) => m.id == id);
   }
 
   @override
@@ -111,5 +153,30 @@ void main() {
     await c.cargar();
     await c.decidir(c.pendientes.first, confirmar: false);
     expect(repo.decisiones['c1'], isFalse);
+  });
+
+  test('totalPorConfirmar suma pendientes de Open Banking y de reparto', () async {
+    final repo = _RepoFalso();
+    final c = FinanzasControlador(repo);
+    await c.cargar();
+    expect(c.movimientosPendientes, hasLength(2));
+    expect(c.totalPorConfirmar, 3);
+
+    expect(await c.confirmarPendienteIngreso(c.movimientosPendientes.first, '   '), isFalse);
+    expect(c.error, isNotNull);
+
+    expect(
+      await c.confirmarPendienteIngreso(c.movimientosPendientes.first, 'Bono'),
+      isTrue,
+    );
+    expect(repo.confirmados['mp1']?['descripcion'], 'Bono');
+
+    expect(
+      await c.confirmarPendienteGasto(c.movimientosPendientes.first, Categoria.necesidades),
+      isTrue,
+    );
+    expect(repo.confirmados['mp2']?['categoria'], Categoria.necesidades);
+    expect(c.movimientosPendientes, isEmpty);
+    expect(c.totalPorConfirmar, 1);
   });
 }

@@ -26,6 +26,7 @@ TABLAS = {
     "meta_ahorro",
     "aporte_meta",
     "tarjetas",
+    "movimientos_pendientes",
 }
 
 

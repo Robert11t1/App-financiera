@@ -10,6 +10,7 @@ from app.dominio.reloj import hoy_en_chile
 from app.dominio.tarjeta import (
     MAXIMO_TARJETAS,
     GastoDeTarjeta,
+    IngresoDeTarjeta,
     Tarjeta,
     TipoTarjeta,
     inicio_del_ciclo,
@@ -34,12 +35,14 @@ class ResumenTarjeta:
     cupo_disponible: int | None  # crédito con cupo y fecha de pago: cupo - por_pagar (estimado)
     proximo_pago: date | None
     dias_para_pago: int | None
+    ingresado_mes: int = 0  # ingresos confirmados que llegaron a esta tarjeta/cuenta este mes
 
 
 @dataclass(frozen=True)
 class DetalleTarjeta:
     resumen: ResumenTarjeta
     gastos: list[GastoDeTarjeta]
+    ingresos: list[IngresoDeTarjeta]
 
 
 def crear_tarjeta(
@@ -78,15 +81,18 @@ def _resumir(tarjeta: Tarjeta, repositorio: RepositorioTarjetas, hoy: date) -> R
     gastado_mes = repositorio.gastado_en_tarjeta(
         tarjeta.usuario_id, tarjeta.id, hoy.replace(day=1), hoy
     )
+    ingresado_mes = repositorio.ingresado_en_tarjeta(
+        tarjeta.usuario_id, tarjeta.id, hoy.replace(day=1), hoy
+    )
     if tarjeta.dia_pago is None:
-        return ResumenTarjeta(tarjeta, gastado_mes, None, None, None, None)
+        return ResumenTarjeta(tarjeta, gastado_mes, None, None, None, None, ingresado_mes)
     proximo = proximo_pago(tarjeta.dia_pago, hoy)
     por_pagar = repositorio.gastado_en_tarjeta(
         tarjeta.usuario_id, tarjeta.id, inicio_del_ciclo(tarjeta.dia_pago, hoy), hoy
     )
     disponible = None if tarjeta.cupo is None else tarjeta.cupo - por_pagar
     return ResumenTarjeta(
-        tarjeta, gastado_mes, por_pagar, disponible, proximo, (proximo - hoy).days
+        tarjeta, gastado_mes, por_pagar, disponible, proximo, (proximo - hoy).days, ingresado_mes
     )
 
 
@@ -106,6 +112,7 @@ def obtener_tarjeta(
     return DetalleTarjeta(
         resumen=_resumir(tarjeta, repositorio, hoy or hoy_en_chile()),
         gastos=repositorio.ultimos_gastos(usuario_id, tarjeta_id, GASTOS_EN_DETALLE),
+        ingresos=repositorio.ultimos_ingresos(usuario_id, tarjeta_id, GASTOS_EN_DETALLE),
     )
 
 

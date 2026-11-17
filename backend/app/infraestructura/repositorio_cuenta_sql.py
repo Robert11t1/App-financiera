@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -19,7 +19,10 @@ from app.infraestructura.repositorio_intentos_sql import IntentosLoginTabla
 from app.infraestructura.repositorio_metas_sql import AporteMetaTabla, MetaAhorroTabla
 from app.infraestructura.repositorio_movimientos_sql import ConfirmacionTabla, MovimientoTabla
 from app.infraestructura.repositorio_recuperacion_sql import TokenRecuperacionTabla
-from app.infraestructura.repositorio_tarjetas_sql import TarjetaTabla
+from app.infraestructura.repositorio_tarjetas_sql import (
+    MovimientoPendienteTabla,
+    TarjetaTabla,
+)
 from app.infraestructura.repositorio_tokens_sql import TokenRefrescoTabla
 from app.infraestructura.repositorio_usuarios_sql import RepositorioUsuariosSQL, _a_dominio
 
@@ -83,6 +86,13 @@ class RepositorioCuentaSQL(RepositorioUsuariosSQL):
             )
             self._sesion.execute(
                 delete(MovimientoTabla).where(MovimientoTabla.usuario_id == usuario_id)
+            )
+            self._sesion.execute(
+                delete(MovimientoPendienteTabla).where(
+                    MovimientoPendienteTabla.tarjeta_id.in_(
+                        select(TarjetaTabla.id).where(TarjetaTabla.usuario_id == usuario_id)
+                    )
+                )
             )
             self._sesion.execute(
                 delete(TarjetaTabla).where(TarjetaTabla.usuario_id == usuario_id)

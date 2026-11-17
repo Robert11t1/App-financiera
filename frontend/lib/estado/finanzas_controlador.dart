@@ -18,11 +18,14 @@ class FinanzasControlador extends ChangeNotifier {
   Resumen? resumen;
   List<Movimiento> movimientos = const [];
   List<Confirmacion> pendientes = const [];
+  List<MovimientoPendiente> movimientosPendientes = const [];
   String periodoResumen = 'mensual';
   int mesesResumen = 1;
   bool cargando = false;
   bool ocupado = false;
   String? error;
+
+  int get totalPorConfirmar => movimientosPendientes.length + pendientes.length;
 
   int get _mesesEfectivos {
     if (periodoResumen == 'mensual') return 1;
@@ -65,14 +68,16 @@ class FinanzasControlador extends ChangeNotifier {
 
   Future<void> _recargar() async {
     try {
-      final (res, movs, pend) = await (
+      final (res, movs, pend, movPend) = await (
         _repo.resumen(periodo: periodoResumen, meses: _mesesEfectivos),
         _repo.movimientos(),
         _repo.confirmacionesPendientes(),
+        _repo.movimientosPendientes(),
       ).wait;
       resumen = res;
       movimientos = movs;
       pendientes = pend;
+      movimientosPendientes = movPend;
     } on ErrorApi catch (e) {
       error = e.mensaje;
     }
@@ -139,6 +144,32 @@ class FinanzasControlador extends ChangeNotifier {
 
   Future<bool> decidir(Confirmacion c, {required bool confirmar}) =>
       _accion(() => _repo.decidir(c.id, confirmar: confirmar));
+
+  Future<bool> confirmarPendienteIngreso(
+    MovimientoPendiente p,
+    String descripcion,
+  ) {
+    final texto = descripcion.trim();
+    if (texto.isEmpty) {
+      error = 'Escribe una descripción para este ingreso.';
+      notifyListeners();
+      return Future.value(false);
+    }
+    return _accion(
+      () => _repo.confirmarMovimientoPendiente(p.id, descripcion: texto),
+    );
+  }
+
+  Future<bool> confirmarPendienteGasto(
+    MovimientoPendiente p,
+    Categoria categoria,
+  ) =>
+      _accion(
+        () => _repo.confirmarMovimientoPendiente(p.id, categoria: categoria),
+      );
+
+  Future<bool> descartarPendiente(MovimientoPendiente p) =>
+      _accion(() => _repo.descartarMovimientoPendiente(p.id));
 
   Future<bool> eliminarMovimiento(Movimiento m) =>
       _accion(() => _repo.eliminarMovimiento(m.id));

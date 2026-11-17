@@ -5,7 +5,7 @@ a la cuenta (abono) y NEGATIVO si sale (cargo).
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from app.dominio.errores import ErrorDeDominio
 
@@ -32,9 +32,19 @@ class CuentaBancaria:
 
 
 @dataclass(frozen=True)
+class EnlaceFintoc:
+    """Resultado de cambiar el exchange_token del widget: el link y las cuentas que trae."""
+
+    link_token: str
+    cuentas: list[CuentaBancaria]
+
+
+@dataclass(frozen=True)
 class MovimientoBancario:
     id: str
     fecha: date
     monto: int  # positivo = abono, negativo = cargo
     descripcion: str
     moneda: str
+    # El instante completo (UTC) si el banco lo informó; si no, solo se conoce el día (`fecha`).
+    fecha_hora: datetime | None = None

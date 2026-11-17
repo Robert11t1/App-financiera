@@ -32,6 +32,7 @@ def registrar_ingreso(
     fecha: date | None,
     repositorio: RepositorioMovimientos,
     hoy: date | None = None,
+    tarjeta_id: UUID | None = None,
 ) -> ResultadoIngreso:
     ahora = datetime.now(timezone.utc)
     hoy = hoy or hoy_en_chile(ahora)
@@ -44,6 +45,7 @@ def registrar_ingreso(
         descripcion=validar_descripcion(descripcion),
         fecha=validar_fecha(fecha or hoy, hoy),
         creado_en=ahora,
+        tarjeta_id=tarjeta_id,  # solo los ingresos que llegan por Open Banking lo traen
     )
     reparto = repartir(movimiento.monto)
     confirmaciones = proponer(movimiento, reparto, ahora)

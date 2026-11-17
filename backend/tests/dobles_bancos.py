@@ -6,6 +6,7 @@ from app.dominio.banco import (
     BancoNoDisponible,
     CuentaBancaria,
     EnlaceBancarioInvalido,
+    EnlaceFintoc,
     MovimientoBancario,
 )
 
@@ -30,6 +31,7 @@ class ProveedorBancarioFalso:
         self.exchange_valido = "exch_ok"
         self.exchanges_usados: list[str] = []
         self.intenciones = 0
+        self.desdes: list[date | None] = []
 
     def crear_intencion(self) -> str:
         if self.caido:
@@ -38,13 +40,16 @@ class ProveedorBancarioFalso:
         return "widget_token_prueba"
 
     def intercambiar(self, exchange_token: str) -> str:
+        return self.intercambiar_con_cuentas(exchange_token).link_token
+
+    def intercambiar_con_cuentas(self, exchange_token: str) -> EnlaceFintoc:
         if self.caido:
             raise BancoNoDisponible("Fintoc no está disponible en este momento")
         # Como en Fintoc, el código sirve una sola vez.
         if exchange_token != self.exchange_valido or exchange_token in self.exchanges_usados:
             raise EnlaceBancarioInvalido("El código del banco no es válido o ya se usó")
         self.exchanges_usados.append(exchange_token)
-        return self.link_valido
+        return EnlaceFintoc(self.link_valido, list(self.cuentas))
 
     def _revisar(self, link_token: str) -> None:
         self.consultas.append(link_token)
@@ -57,8 +62,11 @@ class ProveedorBancarioFalso:
         self._revisar(link_token)
         return list(self.cuentas)
 
-    def listar_movimientos(self, link_token: str, cuenta_id: str) -> list[MovimientoBancario]:
+    def listar_movimientos(
+        self, link_token: str, cuenta_id: str, desde: date | None = None
+    ) -> list[MovimientoBancario]:
         self._revisar(link_token)
+        self.desdes.append(desde)
         return list(self.movimientos)
 
 

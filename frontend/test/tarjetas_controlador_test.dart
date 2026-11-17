@@ -1,4 +1,5 @@
 import 'package:app_financiera/datos/repositorio_tarjetas.dart';
+import 'package:app_financiera/dominio/modelos.dart';
 import 'package:app_financiera/dominio/tarjeta.dart';
 import 'package:app_financiera/estado/tarjetas_controlador.dart';
 import 'package:app_financiera/nucleo/errores.dart';
@@ -8,6 +9,8 @@ class _RepoFalso implements RepositorioTarjetas {
   final List<Tarjeta> _t = [];
   ErrorApi? fallo;
   DatosTarjeta? ultimoEnviado;
+  String? ultimoExchange;
+  int sincronizaciones = 0;
 
   Tarjeta _armar(String id, DatosTarjeta d) => Tarjeta(
         id: id,
@@ -50,6 +53,53 @@ class _RepoFalso implements RepositorioTarjetas {
   Future<void> eliminar(String tarjetaId) async {
     if (fallo != null) throw fallo!;
     _t.removeWhere((e) => e.id == tarjetaId);
+  }
+
+  @override
+  Future<IntencionFintoc?> crearIntencionFintoc() async {
+    if (fallo != null) throw fallo!;
+    return const IntencionFintoc(
+      widgetToken: 'li_test_sec_123',
+      publicKey: 'pk_test_AtX6xMFgwZdkTjWEsRtwZcmaRDHeaZzUfCNksr-xrqc',
+    );
+  }
+
+  @override
+  Future<void> vincularFintoc(String tarjetaId, String exchangeToken) async {
+    if (fallo != null) throw fallo!;
+    ultimoExchange = exchangeToken;
+    final idx = _t.indexWhere((e) => e.id == tarjetaId);
+    if (idx != -1) {
+      final actual = _t[idx];
+      _t[idx] = Tarjeta(
+        id: actual.id,
+        alias: actual.alias,
+        banco: actual.banco,
+        esCredito: actual.esCredito,
+        ultimos4: actual.ultimos4,
+        color: actual.color,
+        cupo: actual.cupo,
+        diaPago: actual.diaPago,
+        gastadoMes: actual.gastadoMes,
+        porPagar: actual.porPagar,
+        cupoDisponible: actual.cupoDisponible,
+        proximoPago: actual.proximoPago,
+        diasParaPago: actual.diasParaPago,
+        estaVinculada: true,
+        fechaVinculacion: DateTime.utc(2026, 11, 16, 12),
+      );
+    }
+  }
+
+  @override
+  Future<ResultadoSincronizacion> sincronizar(String tarjetaId) async {
+    if (fallo != null) throw fallo!;
+    sincronizaciones++;
+    return const ResultadoSincronizacion(
+      nuevos: 2,
+      anterioresIgnorados: 1,
+      yaRegistrados: 0,
+    );
   }
 }
 
@@ -199,6 +249,42 @@ void main() {
         await c.crear(_credito);
       }
       expect(c.llegoAlMaximo, isTrue);
+    });
+
+    test('vincularFintoc y sincronizar actualizan estado y aviso', () async {
+      final repo = _RepoFalso();
+      final c = TarjetasControlador(repo);
+      await c.crear(_credito);
+      final id = c.tarjetas.first.id;
+      expect(await c.vincularFintoc(id, 'exch_123'), isTrue);
+      expect(repo.ultimoExchange, 'exch_123');
+      expect(c.tarjetas.first.estaVinculada, isTrue);
+      expect(c.tarjetas.first.textoVinculacion, contains('Vinculada vía Open Banking'));
+      final res = await c.sincronizar(id);
+      expect(res?.nuevos, 2);
+      expect(repo.sincronizaciones, 2);
+      expect(c.aviso, contains('2 movimiento(s)'));
+    });
+
+    test('prepararVinculacionFintoc y cancelarVinculacionFintoc cierran el estado de carga', () async {
+      final repo = _RepoFalso();
+      final c = TarjetasControlador(repo);
+      final intencion = await c.prepararVinculacionFintoc();
+      expect(c.ocupado, isTrue);
+      expect(intencion?.widgetToken, 'li_test_sec_123');
+      c.cancelarVinculacionFintoc();
+      expect(c.ocupado, isFalse);
+      expect(c.cargando, isFalse);
+    });
+
+    test('reportarError limpia ocupado y registra el mensaje', () async {
+      final repo = _RepoFalso();
+      final c = TarjetasControlador(repo);
+      await c.prepararVinculacionFintoc();
+      expect(c.ocupado, isTrue);
+      c.reportarError('Error de apertura');
+      expect(c.ocupado, isFalse);
+      expect(c.error, 'Error de apertura');
     });
   });
 

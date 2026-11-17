@@ -1,9 +1,10 @@
 """Puertos de la conexión bancaria: dónde se guarda el enlace y quién consulta al banco."""
 
+from datetime import date
 from typing import Protocol
 from uuid import UUID
 
-from app.dominio.banco import CuentaBancaria, MovimientoBancario
+from app.dominio.banco import CuentaBancaria, EnlaceFintoc, MovimientoBancario
 
 
 class RepositorioEnlaces(Protocol):
@@ -29,6 +30,22 @@ class ProveedorBancario(Protocol):
         """Cambia el código de un solo uso que entrega el widget por el link_token permanente."""
         ...
 
+    def intercambiar_con_cuentas(self, exchange_token: str) -> EnlaceFintoc:
+        """Lo mismo que `intercambiar`, y además devuelve las cuentas que trae el link."""
+        ...
+
     def listar_cuentas(self, link_token: str) -> list[CuentaBancaria]: ...
 
-    def listar_movimientos(self, link_token: str, cuenta_id: str) -> list[MovimientoBancario]: ...
+    def listar_movimientos(
+        self, link_token: str, cuenta_id: str, desde: date | None = None
+    ) -> list[MovimientoBancario]:
+        """Los movimientos de la cuenta; con `desde`, solo los publicados desde ese día."""
+        ...
+
+
+class Cifrador(Protocol):
+    """Cifra y descifra textos secretos (como el link_token) antes de guardarlos."""
+
+    def cifrar(self, texto: str) -> str: ...
+
+    def descifrar(self, cifrado: str) -> str: ...

@@ -40,7 +40,7 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
   Widget build(BuildContext context) {
     final f = context.watch<FinanzasControlador>();
     final sesion = context.watch<SesionControlador>();
-    final pendientes = f.pendientes.length;
+    final pendientes = f.totalPorConfirmar;
     return Scaffold(
       appBar: AppBar(
         title: const Text('HelpFinance'),

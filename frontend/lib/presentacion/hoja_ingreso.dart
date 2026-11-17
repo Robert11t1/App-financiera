@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../dominio/modelos.dart';
 import '../estado/finanzas_controlador.dart';
+import '../estado/tarjetas_controlador.dart';
 import '../nucleo/formato.dart';
 import 'widgets/aviso_error.dart';
 import 'widgets/barra_reparto.dart';
@@ -19,11 +20,16 @@ DateTime _hoySinHora() {
   return DateTime(ahora.year, ahora.month, ahora.day);
 }
 
-/// Hoja para registrar un ingreso. Al terminar muestra cómo se repartió.
+/// Hoja para registrar un ingreso (manual) o confirmar un ingreso detectado por Open Banking.
 class HojaIngreso extends StatefulWidget {
-  const HojaIngreso({super.key, required this.alVerConfirmaciones});
+  const HojaIngreso({
+    super.key,
+    required this.alVerConfirmaciones,
+    this.pendiente,
+  });
 
   final VoidCallback alVerConfirmaciones;
+  final MovimientoPendiente? pendiente;
 
   @override
   State<HojaIngreso> createState() => _HojaIngresoState();
@@ -37,6 +43,18 @@ class _HojaIngresoState extends State<HojaIngreso> {
   String? _error;
   bool _ocupado = false;
 
+  bool get _esConfirmacion => widget.pendiente != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.pendiente;
+    if (p != null) {
+      _monto.text = clp(p.monto).replaceFirst('\$', '');
+      _fecha = DateTime.tryParse(p.fecha) ?? _hoySinHora();
+    }
+  }
+
   @override
   void dispose() {
     _monto.dispose();
@@ -45,6 +63,7 @@ class _HojaIngresoState extends State<HojaIngreso> {
   }
 
   Future<void> _elegirFecha() async {
+    if (_esConfirmacion) return;
     final hoy = _hoySinHora();
     final elegida = await showDatePicker(
       context: context,
@@ -58,12 +77,40 @@ class _HojaIngresoState extends State<HojaIngreso> {
   }
 
   Future<void> _registrar() async {
+    final p = widget.pendiente;
+    final finanzas = context.read<FinanzasControlador>();
+
+    if (p != null) {
+      final texto = _descripcion.text.trim();
+      if (texto.isEmpty) {
+        setState(() => _error = 'Escribe qué es este ingreso.');
+        return;
+      }
+      final tarjetas = context.read<TarjetasControlador?>();
+      final navegador = Navigator.of(context);
+      setState(() {
+        _ocupado = true;
+        _error = null;
+      });
+      final ok = await finanzas.confirmarPendienteIngreso(p, texto);
+      if (!mounted) return;
+      if (ok) {
+        tarjetas?.cargar();
+        navegador.pop();
+      } else {
+        setState(() {
+          _ocupado = false;
+          _error = finanzas.error;
+        });
+      }
+      return;
+    }
+
     final monto = parseMonto(_monto.text);
     if (monto == null || monto <= 0) {
       setState(() => _error = 'Escribe un monto mayor a cero.');
       return;
     }
-    final finanzas = context.read<FinanzasControlador>();
     setState(() {
       _ocupado = true;
       _error = null;
@@ -94,18 +141,27 @@ class _HojaIngresoState extends State<HojaIngreso> {
   }
 
   Widget _formulario(ThemeData tema) {
+    final p = widget.pendiente;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Registrar ingreso',
-            style: tema.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+        Text(
+          p != null ? 'Confirmar ingreso detectado' : 'Registrar ingreso',
+          style: tema.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 4),
-        const Text('La app propone el reparto 50/25/15/10; tú decides.'),
+        Text(
+          p != null
+              ? '${p.tarjetaAlias} ····${p.tarjetaUltimos4} · Escribe qué es este ingreso.'
+              : 'La app propone el reparto 50/25/15/10; tú decides.',
+        ),
         const SizedBox(height: 16),
         TextField(
           controller: _monto,
-          autofocus: true,
+          autofocus: !_esConfirmacion,
+          readOnly: _esConfirmacion,
+          enabled: !_esConfirmacion,
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
             labelText: 'Monto (pesos)',
@@ -113,17 +169,22 @@ class _HojaIngresoState extends State<HojaIngreso> {
           ),
         ),
         const SizedBox(height: 12),
-        TextField(
-          controller: _descripcion,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _registrar(),
-          decoration: const InputDecoration(labelText: 'Descripción (opcional)'),
+        OutlinedButton.icon(
+          onPressed: (_ocupado || _esConfirmacion) ? null : _elegirFecha,
+          icon: const Icon(Icons.event),
+          label: Text('Fecha: ${fechaCorta(p?.fecha ?? _isoFecha(_fecha))}'),
         ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _ocupado ? null : _elegirFecha,
-          icon: const Icon(Icons.event),
-          label: Text('Fecha: ${fechaCorta(_isoFecha(_fecha))}'),
+        TextField(
+          controller: _descripcion,
+          autofocus: _esConfirmacion,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _registrar(),
+          decoration: InputDecoration(
+            labelText: _esConfirmacion
+                ? 'Descripción (¿qué es este ingreso?)'
+                : 'Descripción (opcional)',
+          ),
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
@@ -138,7 +199,7 @@ class _HojaIngresoState extends State<HojaIngreso> {
                   width: 22,
                   child: CircularProgressIndicator(strokeWidth: 2.5),
                 )
-              : const Text('Registrar ingreso'),
+              : Text(_esConfirmacion ? 'Confirmar ingreso' : 'Registrar ingreso'),
         ),
       ],
     );

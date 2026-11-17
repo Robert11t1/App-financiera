@@ -29,19 +29,25 @@ from app.adaptadores.api.dependencias_bancos import (
 )
 from app.adaptadores.api.dependencias_consentimientos import obtener_repositorio_consentimientos
 from app.adaptadores.api.dependencias_cuenta import obtener_repositorio_cuenta
+from app.adaptadores.api.dependencias_fintoc import (
+    obtener_cifrador_link_token,
+    obtener_repositorio_pendientes,
+    obtener_secreto_webhook,
+)
 from app.adaptadores.api.dependencias_metas import obtener_repositorio_metas
 from app.adaptadores.api.dependencias_movimientos import obtener_repositorio_movimientos
-from app.adaptadores.api.dependencias_tarjetas import obtener_repositorio_tarjetas
 from app.adaptadores.api.dependencias_recuperacion import (
     obtener_enviador_correo,
     obtener_repositorio_recuperacion,
 )
+from app.adaptadores.api.dependencias_tarjetas import obtener_repositorio_tarjetas
 from app.adaptadores.api.rutas_actividad import router as router_actividad
 from app.adaptadores.api.rutas_auth import router as router_auth
 from app.adaptadores.api.rutas_bancos import router as router_bancos
 from app.adaptadores.api.rutas_confirmaciones import router as router_confirmaciones
 from app.adaptadores.api.rutas_consentimientos import router as router_consentimientos
 from app.adaptadores.api.rutas_cuenta import router as router_cuenta
+from app.adaptadores.api.rutas_fintoc import router as router_fintoc
 from app.adaptadores.api.rutas_inversion import router as router_inversion
 from app.adaptadores.api.rutas_metas import router as router_metas
 from app.adaptadores.api.rutas_movimientos import router as router_movimientos
@@ -61,6 +67,7 @@ from app.infraestructura.repositorio_eventos_sql import RepositorioEventosSQL
 from app.infraestructura.repositorio_intentos_sql import RepositorioIntentosSQL
 from app.infraestructura.repositorio_metas_sql import RepositorioMetasSQL
 from app.infraestructura.repositorio_movimientos_sql import RepositorioMovimientosSQL
+from app.infraestructura.repositorio_pendientes_sql import RepositorioPendientesSQL
 from app.infraestructura.repositorio_recuperacion_sql import RepositorioRecuperacionSQL
 from app.infraestructura.repositorio_tarjetas_sql import RepositorioTarjetasSQL
 from app.infraestructura.repositorio_tokens_sql import RepositorioTokensSQL
@@ -69,6 +76,7 @@ from tests.dobles_bancos import ProveedorBancarioFalso
 
 PRIVADA, PUBLICA = generar_par()
 CLAVE_CIFRADO = Fernet.generate_key().decode()
+SECRETO_WEBHOOK = "whsec_prueba"
 
 
 class EnviadorEspia:
@@ -138,8 +146,13 @@ def crear_cliente() -> TestClient:
         with fabrica() as sesion:
             yield RepositorioEnlacesSQL(sesion, CifradorFernet(CLAVE_CIFRADO))
 
+    def pendientes_de_prueba():
+        with fabrica() as sesion:
+            yield RepositorioPendientesSQL(sesion)
+
     espia = EnviadorEspia()
     banco = ProveedorBancarioFalso()
+    cifrador = CifradorFernet(CLAVE_CIFRADO)
     app = FastAPI()
     aplicar_cabeceras_seguridad(app)
     for router in (
@@ -156,6 +169,7 @@ def crear_cliente() -> TestClient:
         router_inversion,
         router_metas,
         router_tarjetas,
+        router_fintoc,
     ):
         app.include_router(router)
     # Cualquier ruta que pida la sesión directamente (por ejemplo /salud/listo) usa la de prueba.
@@ -164,6 +178,7 @@ def crear_cliente() -> TestClient:
     app.dependency_overrides[obtener_repositorio_movimientos] = movimientos_de_prueba
     app.dependency_overrides[obtener_repositorio_metas] = metas_de_prueba
     app.dependency_overrides[obtener_repositorio_tarjetas] = tarjetas_de_prueba
+    app.dependency_overrides[obtener_repositorio_pendientes] = pendientes_de_prueba
     app.dependency_overrides[obtener_repositorio_tokens] = tokens_de_prueba
     app.dependency_overrides[obtener_repositorio_intentos] = intentos_de_prueba
     app.dependency_overrides[obtener_repositorio_cuenta] = cuenta_de_prueba
@@ -172,6 +187,8 @@ def crear_cliente() -> TestClient:
     app.dependency_overrides[obtener_enviador_correo] = lambda: espia
     app.dependency_overrides[obtener_repositorio_enlaces] = enlaces_de_prueba
     app.dependency_overrides[obtener_proveedor_bancario] = lambda: banco
+    app.dependency_overrides[obtener_cifrador_link_token] = lambda: cifrador
+    app.dependency_overrides[obtener_secreto_webhook] = lambda: SECRETO_WEBHOOK
     app.dependency_overrides[obtener_clave_publica_fintoc] = lambda: "pk_test_prueba"
     app.dependency_overrides[obtener_repositorio_consentimientos] = consentimientos_de_prueba
     app.dependency_overrides[obtener_hasheador] = lambda: HasheadorBcrypt(costo=4)
@@ -179,4 +196,6 @@ def crear_cliente() -> TestClient:
     cliente = TestClient(app)
     cliente.banco = banco  # las pruebas cambian aquí lo que 'responde' el banco
     cliente.espia = espia  # las pruebas leen aquí el token que 'llegó por correo'
+    cliente.fabrica = fabrica
+    cliente.secreto_webhook = SECRETO_WEBHOOK
     return cliente

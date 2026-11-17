@@ -170,7 +170,8 @@ class Resumen {
   });
 
   factory Resumen.fromJson(Map<String, dynamic> j) {
-    final metaJson = j['meta_activa'] as Map<String, dynamic>?;
+    final metaRaw = j['meta_activa'];
+    final metaJson = metaRaw is Map ? Map<String, dynamic>.from(metaRaw) : null;
     final meta = metaJson == null ? null : MetaAhorro.fromJson(metaJson);
     return Resumen(
       mes: j['mes'] as String?,
@@ -179,10 +180,10 @@ class Resumen {
       ingresosTotal: _entero(j['ingresos_total']),
       gastosTotal: _entero(j['gastos_total']),
       categorias: (j['categorias'] as List<dynamic>)
-          .map((e) => ResumenCategoria.fromJson(e as Map<String, dynamic>))
+          .map((e) => ResumenCategoria.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
       serie: ((j['serie'] as List<dynamic>?) ?? const [])
-          .map((e) => MesTendencia.fromJson(e as Map<String, dynamic>))
+          .map((e) => MesTendencia.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
       metaActiva: meta,
       montoMeta: j['monto_meta'] != null
@@ -387,7 +388,10 @@ class MesTendencia {
   });
 
   factory MesTendencia.fromJson(Map<String, dynamic> j) {
-    final crudo = (j['gastos_por_categoria'] as Map<String, dynamic>?) ?? const {};
+    final rawCat = j['gastos_por_categoria'];
+    final crudo = rawCat is Map
+        ? Map<String, dynamic>.from(rawCat)
+        : const <String, dynamic>{};
     final metaRaw = j['meta_objetivo'];
     return MesTendencia(
       mes: j['mes'] as String,
@@ -656,3 +660,60 @@ class DatosCuenta {
   final int consentimientos;
   final String? perfilRiesgo;
 }
+
+/// Movimiento detectado por Open Banking (Fintoc) que espera confirmación rápida.
+class MovimientoPendiente {
+  const MovimientoPendiente({
+    required this.id,
+    required this.tarjetaId,
+    required this.tarjetaAlias,
+    required this.tarjetaUltimos4,
+    required this.monto,
+    required this.tipo,
+    required this.fecha,
+    this.estado = 'PENDIENTE',
+  });
+
+  factory MovimientoPendiente.fromJson(Map<String, dynamic> j) =>
+      MovimientoPendiente(
+        id: j['id'] as String,
+        tarjetaId: j['tarjeta_id'] as String,
+        tarjetaAlias: (j['tarjeta_alias'] ?? '') as String,
+        tarjetaUltimos4: (j['tarjeta_ultimos4'] ?? '') as String,
+        monto: _entero(j['monto']),
+        tipo: j['tipo'] as String,
+        fecha: j['fecha'] as String,
+        estado: (j['estado'] ?? 'PENDIENTE') as String,
+      );
+
+  final String id;
+  final String tarjetaId;
+  final String tarjetaAlias;
+  final String tarjetaUltimos4;
+  final int monto;
+  final String tipo; // 'INGRESO' | 'GASTO'
+  final String fecha; // AAAA-MM-DD
+  final String estado;
+
+  bool get esIngreso => tipo == 'INGRESO';
+}
+
+class ResultadoSincronizacion {
+  const ResultadoSincronizacion({
+    required this.nuevos,
+    required this.anterioresIgnorados,
+    required this.yaRegistrados,
+  });
+
+  factory ResultadoSincronizacion.fromJson(Map<String, dynamic> j) =>
+      ResultadoSincronizacion(
+        nuevos: _entero(j['nuevos']),
+        anterioresIgnorados: _entero(j['anteriores_ignorados']),
+        yaRegistrados: _entero(j['ya_registrados']),
+      );
+
+  final int nuevos;
+  final int anterioresIgnorados;
+  final int yaRegistrados;
+}
+

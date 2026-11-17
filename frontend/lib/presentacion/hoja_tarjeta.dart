@@ -4,8 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../datos/repositorio_tarjetas.dart';
 import '../dominio/tarjeta.dart';
+import '../estado/finanzas_controlador.dart';
 import '../estado/tarjetas_controlador.dart';
+import '../nucleo/config.dart';
+import '../nucleo/fintoc_widget.dart';
 import '../nucleo/formato.dart';
+import '../nucleo/tema.dart';
 import 'widgets/aviso_error.dart';
 import 'widgets/tarjeta_visual.dart';
 
@@ -188,6 +192,44 @@ class HojaDetalleTarjeta extends StatelessWidget {
     if (ok && context.mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _vincular(BuildContext context, Tarjeta t) async {
+    final c = context.read<TarjetasControlador>();
+    final finanzas = context.read<FinanzasControlador?>();
+    final intencion = await c.prepararVinculacionFintoc();
+    if (!context.mounted) {
+      c.cancelarVinculacionFintoc();
+      return;
+    }
+    final llaveConfig = Config.fintocPublicKey.trim();
+    final publicKey = llaveConfig.isNotEmpty
+        ? llaveConfig
+        : (intencion?.publicKey?.trim() ?? '');
+    abrirWidgetFintoc(
+      publicKey: publicKey,
+      widgetToken: intencion?.widgetToken,
+      onSuccess: (exchangeToken) async {
+        final ok = await c.vincularFintoc(t.id, exchangeToken);
+        if (ok && context.mounted && finanzas != null) {
+          await finanzas.cargar();
+        }
+      },
+      onExit: c.cancelarVinculacionFintoc,
+      onEvent: (evento, [metadata]) {
+        debugPrint('[Fintoc] Evento ($evento) en tarjeta ${t.id}');
+      },
+      onError: c.reportarError,
+    );
+  }
+
+  Future<void> _sincronizar(BuildContext context, Tarjeta t) async {
+    final c = context.read<TarjetasControlador>();
+    final finanzas = context.read<FinanzasControlador?>();
+    final res = await c.sincronizar(t.id);
+    if (res != null && context.mounted && finanzas != null) {
+      await finanzas.cargar();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.watch<TarjetasControlador>();
@@ -201,16 +243,75 @@ class HojaDetalleTarjeta extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           TarjetaVisual(t),
+          const SizedBox(height: 8),
+          if (t.estaVinculada) ...[
+            Card(
+              color: tema.colorScheme.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.verified_user_outlined,
+                            color: Colores.inversion, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            t.textoVinculacion,
+                            style: tema.textTheme.bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.tonalIcon(
+                      onPressed: c.ocupado ? null : () => _sincronizar(context, t),
+                      icon: const Icon(Icons.sync),
+                      label: const Text('Sincronizar ahora'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ] else
+            FilledButton.icon(
+              onPressed: c.ocupado ? null : () => _vincular(context, t),
+              icon: const Icon(Icons.account_balance_outlined),
+              label: const Text('Vincular cuenta bancaria'),
+            ),
+          if (c.aviso != null) ...[
+            const SizedBox(height: 8),
+            Text(c.aviso!, style: tema.textTheme.bodySmall?.copyWith(color: Colores.inversion)),
+          ],
+          const SizedBox(height: 8),
           if (t.esCredito && t.cupo != null)
             Text('Cupo total ${clp(t.cupo!)} · gastado este mes ${clp(t.gastadoMes)}',
                 style: tema.textTheme.bodySmall),
           const SizedBox(height: 4),
           Text(
-            'Para anotar un gasto con esta tarjeta, usa «Registrar gasto» en Resumen y '
+            'Para anotar un gasto manual con esta tarjeta, usa «Registrar gasto» en Resumen y '
             'elígela en «Pagado con».',
             style: tema.textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
+          Text('Últimos ingresos', style: tema.textTheme.titleMedium),
+          if (t.ingresos.isEmpty)
+            const Text('Todavía no hay ingresos asociados a esta tarjeta.'),
+          for (final i in t.ingresos)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(i.descripcion),
+              subtitle: Text(fechaCorta(i.fecha)),
+              trailing: Text(
+                '+${clp(i.monto)}',
+                style: const TextStyle(color: Colores.inversion, fontWeight: FontWeight.w700),
+              ),
+            ),
+          const SizedBox(height: 12),
           Text('Últimos gastos', style: tema.textTheme.titleMedium),
           if (t.gastos.isEmpty) const Text('Todavía no anotas gastos con esta tarjeta.'),
           for (final g in t.gastos)

@@ -82,16 +82,20 @@ class PaginaInicio extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             if (f.error != null) AvisoError(f.error!),
-            if (f.pendientes.isNotEmpty)
+            if (f.totalPorConfirmar > 0)
               Card(
                 color: tema.colorScheme.secondaryContainer,
                 child: ListTile(
                   leading: const Icon(Icons.task_alt),
                   title: Text(
-                    'Tienes ${f.pendientes.length} decisión(es) pendiente(s)',
+                    f.movimientosPendientes.isNotEmpty
+                        ? 'Tienes ${f.totalPorConfirmar} movimiento(s) o decisión(es) pendiente(s)'
+                        : 'Tienes ${f.pendientes.length} decisión(es) pendiente(s)',
                   ),
-                  subtitle: const Text(
-                    'El 25 % y el 15 % solo se apartan si tú lo confirmas.',
+                  subtitle: Text(
+                    f.movimientosPendientes.isNotEmpty
+                        ? 'Clasifica los movimientos detectados en tus cuentas y confirma tu reparto.'
+                        : 'El 25 % y el 15 % solo se apartan si tú lo confirmas.',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: irAConfirmaciones,

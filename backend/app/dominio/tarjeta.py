@@ -37,6 +37,10 @@ class Tarjeta:
     cupo: int | None  # solo crédito, pesos chilenos enteros
     dia_pago: int | None  # solo crédito, día del mes (1 a 31)
     creada_en: datetime
+    # Open Banking (Fintoc). El link_token cifrado NO vive aquí: el dominio no lo necesita.
+    esta_vinculada: bool = False
+    fecha_vinculacion: datetime | None = None  # el instante exacto en que se vinculó (UTC)
+    fintoc_account_id: str | None = None  # id de la cuenta en Fintoc (no es un número de tarjeta)
 
 
 @dataclass(frozen=True)
@@ -46,6 +50,26 @@ class GastoDeTarjeta:
     categoria: str | None
     descripcion: str
     fecha: date
+
+
+@dataclass(frozen=True)
+class IngresoDeTarjeta:
+    """Un abono confirmado por la persona que llegó a esta tarjeta/cuenta vía Open Banking."""
+
+    id: UUID
+    monto: int
+    descripcion: str
+    fecha: date
+
+
+@dataclass(frozen=True)
+class VinculoFintoc:
+    """Lo necesario para consultar a Fintoc por una tarjeta. El link_token sigue CIFRADO."""
+
+    tarjeta_id: UUID
+    link_token_cifrado: str
+    fintoc_account_id: str
+    fecha_vinculacion: datetime
 
 
 def _texto(valor: str, que: str) -> str:

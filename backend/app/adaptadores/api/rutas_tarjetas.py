@@ -4,7 +4,7 @@ La aplicación no guarda números completos de tarjeta ni claves de seguridad, y
 paga ni mueve dinero: solo lleva la cuenta de lo que la persona anota.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -68,6 +68,10 @@ class RespuestaTarjeta(BaseModel):
     cupo_disponible: int | None
     proximo_pago: date | None
     dias_para_pago: int | None
+    # Open Banking: el link_token y el id de cuenta nunca salen del servidor.
+    esta_vinculada: bool = False
+    fecha_vinculacion: datetime | None = None
+    ingresado_mes: int = 0  # ingresos confirmados que llegaron a esta tarjeta este mes
 
 
 class RespuestaGastoDeTarjeta(BaseModel):
@@ -78,8 +82,16 @@ class RespuestaGastoDeTarjeta(BaseModel):
     fecha: date
 
 
+class RespuestaIngresoDeTarjeta(BaseModel):
+    id: UUID
+    monto: int
+    descripcion: str
+    fecha: date
+
+
 class RespuestaDetalleTarjeta(RespuestaTarjeta):
     gastos: list[RespuestaGastoDeTarjeta]
+    ingresos: list[RespuestaIngresoDeTarjeta] = []
 
 
 def _a_respuesta(resumen: ResumenTarjeta) -> RespuestaTarjeta:
@@ -98,6 +110,9 @@ def _a_respuesta(resumen: ResumenTarjeta) -> RespuestaTarjeta:
         cupo_disponible=resumen.cupo_disponible,
         proximo_pago=resumen.proximo_pago,
         dias_para_pago=resumen.dias_para_pago,
+        esta_vinculada=t.esta_vinculada,
+        fecha_vinculacion=t.fecha_vinculacion,
+        ingresado_mes=resumen.ingresado_mes,
     )
 
 
@@ -114,6 +129,12 @@ def _a_detalle(detalle: DetalleTarjeta) -> RespuestaDetalleTarjeta:
                 fecha=g.fecha,
             )
             for g in detalle.gastos
+        ],
+        ingresos=[
+            RespuestaIngresoDeTarjeta(
+                id=i.id, monto=i.monto, descripcion=i.descripcion, fecha=i.fecha
+            )
+            for i in detalle.ingresos
         ],
     )
 

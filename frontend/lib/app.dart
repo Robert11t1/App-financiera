@@ -44,6 +44,7 @@ class AppFinanciera extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: construirTema(Brightness.light),
         darkTheme: construirTema(Brightness.dark),
+        themeMode: ThemeMode.dark,
         home: const _Raiz(),
       ),
     );

@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
 
 import '../datos/repositorio_tarjetas.dart';
+import '../dominio/modelos.dart';
 import '../dominio/tarjeta.dart';
 import '../nucleo/errores.dart';
 
-/// Estado del tarjetero: lista, alta, detalle con gastos y borrado.
+/// Estado del tarjetero: lista, alta, detalle con gastos/ingresos, vinculación Fintoc y borrado.
 class TarjetasControlador extends ChangeNotifier {
   TarjetasControlador(this._repo);
 
@@ -15,10 +16,12 @@ class TarjetasControlador extends ChangeNotifier {
   bool cargando = false;
   bool ocupado = false;
   String? error;
+  String? aviso;
   List<Tarjeta> tarjetas = const [];
 
-  /// Tarjeta abierta en el detalle (con sus últimos gastos).
+  /// Tarjeta abierta en el detalle (con sus últimos gastos e ingresos).
   Tarjeta? abierta;
+  bool _intercambiandoFintoc = false;
 
   int get gastadoMesTotal => tarjetas.fold(0, (s, t) => s + t.gastadoMes);
   bool get llegoAlMaximo => tarjetas.length >= maximo;
@@ -26,6 +29,7 @@ class TarjetasControlador extends ChangeNotifier {
   Future<void> cargar() async {
     cargando = true;
     error = null;
+    aviso = null;
     notifyListeners();
     try {
       tarjetas = await _repo.listar();
@@ -87,15 +91,92 @@ class TarjetasControlador extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Prepara la apertura del widget de Fintoc activando el estado de carga (`ocupado`)
+  /// y solicitando un `widget_token` (`Link Intent`) al backend si está disponible.
+  Future<IntencionFintoc?> prepararVinculacionFintoc() async {
+    ocupado = true;
+    error = null;
+    aviso = null;
+    notifyListeners();
+    try {
+      return await _repo.crearIntencionFintoc();
+    } catch (e) {
+      debugPrint(
+        '[Fintoc] No se pudo obtener widget_token previo ($e). Se abrirá con publicKey.',
+      );
+      return null;
+    }
+  }
+
+  /// Cierra el estado de carga si la persona cierra el modal de Fintoc (`onExit`)
+  /// o si se cancela la apertura antes de intercambiar el token.
+  void cancelarVinculacionFintoc() {
+    if (_intercambiandoFintoc) return;
+    ocupado = false;
+    cargando = false;
+    notifyListeners();
+  }
+
+  void reportarError(String mensaje) {
+    _intercambiandoFintoc = false;
+    ocupado = false;
+    cargando = false;
+    error = mensaje;
+    aviso = null;
+    notifyListeners();
+  }
+
   Future<bool> eliminar(String tarjetaId) => _accion(() async {
         await _repo.eliminar(tarjetaId);
         abierta = null;
         tarjetas = await _repo.listar();
       });
 
+  Future<bool> vincularFintoc(String tarjetaId, String exchangeToken) async {
+    _intercambiandoFintoc = true;
+    try {
+      return await _accion(() async {
+        await _repo.vincularFintoc(tarjetaId, exchangeToken.trim());
+        var nuevos = 0;
+        try {
+          final res = await _repo.sincronizar(tarjetaId);
+          nuevos = res.nuevos;
+        } on ErrorApi {
+          // La vinculación ya quedó guardada; se puede sincronizar manualmente después.
+        }
+        tarjetas = await _repo.listar();
+        if (abierta?.id == tarjetaId) {
+          abierta = await _repo.detalle(tarjetaId);
+        }
+        aviso = nuevos > 0
+            ? 'Cuenta vinculada. Se detectaron $nuevos movimiento(s) por confirmar.'
+            : 'Cuenta vinculada vía Open Banking.';
+      });
+    } finally {
+      _intercambiandoFintoc = false;
+    }
+  }
+
+  Future<ResultadoSincronizacion?> sincronizar(String tarjetaId) async {
+    ResultadoSincronizacion? resultado;
+    final ok = await _accion(() async {
+      resultado = await _repo.sincronizar(tarjetaId);
+      tarjetas = await _repo.listar();
+      if (abierta?.id == tarjetaId) {
+        abierta = await _repo.detalle(tarjetaId);
+      }
+      final n = resultado!.nuevos;
+      aviso = n > 0
+          ? 'Se detectaron $n movimiento(s) nuevo(s) en Confirmar.'
+          : 'Sin movimientos nuevos desde la vinculación.';
+    });
+    return ok ? resultado : null;
+  }
+
   Future<bool> _accion(Future<void> Function() accion) async {
     ocupado = true;
     error = null;
+    aviso = null;
     notifyListeners();
     try {
       await accion();
