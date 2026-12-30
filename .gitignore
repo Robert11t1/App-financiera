@@ -13,4 +13,4 @@ __pycache__/
 .dart_tool/
 *.sql
 *.dump
-
+backend/venv/
